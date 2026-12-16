@@ -304,7 +304,7 @@ function draw(){
  if(joy){const c=v=>Math.max(-40,Math.min(40,v));ctx.strokeStyle='rgba(22,34,45,.5)';ctx.lineWidth=3;ell(joy.x0,joy.y0,40,40,0,1);ell(joy.x0+c(joy.cx-joy.x0),joy.y0+c(joy.cy-joy.y0),16,16,'rgba(22,34,45,.45)')}
 }
 function hud(){
- $('t').textContent=Math.max(0,Math.ceil(t));$('sn').textContent=me.snow;$('sc').textContent=me.score;$('hp').textContent=me.dead>0?'KO':me.hp;
+ {const s=Math.max(0,Math.ceil(t));$('t').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}$('sn').textContent=me.snow;$('sc').textContent=me.score;$('hp').textContent=me.dead>0?'KO':me.hp;
  const s=[...P].sort((a,b)=>b.score-a.score);
  $('lb').innerHTML=s.map((p,i)=>'<li class="'+(p===me?'me':'')+'"><span>'+(i+1)+'. '+esc(p.name)+'</span><span>'+p.score+'</span></li>').join('');
 }
@@ -383,9 +383,9 @@ textarea{width:100%;min-height:200px;padding:10px 12px;border-radius:10px;border
  <div class="card hide" id="g1">
   <div id="gks_w" class="hide"><label for="gks">Kelas</label><select id="gks"></select></div><div id="gk_w"><label for="gk">Nama kelas</label><input id="gk" maxlength="20" placeholder="contoh: 7A" autocomplete="off"></div>
   <label for="gd">Durasi game</label>
-  <select id="gd"><option value="60">1 menit</option><option value="90" selected>1,5 menit</option><option value="180">3 menit</option><option value="300">5 menit</option></select>
+  <select id="gd"><option value="60">1 menit</option><option value="90" selected>1,5 menit</option><option value="180">3 menit</option><option value="300">5 menit</option><option value="600">10 menit</option><option value="900">15 menit</option><option value="1200">20 menit</option><option value="1800">30 menit</option></select>
   <div id="gnbox" class="hide"><label for="gmode">Mode bermain</label><select id="gmode"><option value="individu">Perorangan</option><option value="kelompok">Kelompok (1 perangkat per kelompok)</option></select><label for="gkol">Isi nilai ke kolom (sheet NilaiPengetahuan)</label><select id="gkol"><option value="">Jangan isi (hanya catat di Nilai Game)</option><option>UH 1</option><option>UH 2</option><option>UH 3</option><option>UH 4</option><option>UH 5</option><option>PTS</option><option>ASAS</option><option>ASAT</option></select><label for="gsem">Semester</label><select id="gsem"><option>Semester 1</option><option>Semester 2</option></select><label for="ggu">Nama guru (opsional)</label><input id="ggu" maxlength="60" placeholder="boleh kosong (otomatis dari sheet)"></div>
-  <div id="gaibox" class="hide"><label for="gt">Topik soal untuk AI</label><input id="gt" maxlength="120" placeholder="contoh: Suhu dan kalor"><label for="gj">Jumlah soal</label><select id="gj"><option>5</option><option selected>10</option><option>15</option><option>20</option></select><button class="btn alt" id="gai">Buat soal dengan AI</button><p class="m" id="gaim"></p></div>
+  <div id="gaibox" class="hide"><label for="gt">Topik soal untuk AI</label><input id="gt" maxlength="120" placeholder="contoh: Suhu dan kalor"><label for="gj">Jumlah soal</label><select id="gj"><option>5</option><option selected>10</option><option>15</option><option>20</option><option>25</option><option>30</option></select><button class="btn alt" id="gai">Buat soal dengan AI</button><p class="m" id="gaim"></p></div>
   <label for="gs">Soal (bisa diedit; kosongkan untuk soal contoh)</label>
   <textarea id="gs" placeholder="12 × 7 = ? | 74 | 84 | 94 | 82 | 2"></textarea>
   <p class="m">Format: soal | pilihan 1 | pilihan 2 | pilihan 3 | pilihan 4 | nomor jawaban benar</p>
@@ -666,7 +666,7 @@ function grender(){
  if(gst==='menunggu')$('gstat').textContent='(menunggu)';
  else if(gst==='main'){
   const left=Math.ceil(gdur-(now()-gm)/1000);
-  $('gstat').textContent='(sisa '+Math.max(0,left)+' detik)';
+  {const s=Math.max(0,left);$('gstat').textContent='(sisa '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+')'}
   if(left<=0)endGame();
  }else if(gst==='selesai')$('gstat').textContent='(selesai)';
 }
