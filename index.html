@@ -412,7 +412,7 @@ textarea{width:100%;min-height:200px;padding:10px 12px;border-radius:10px;border
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 // ====== PENGATURAN ======
-const APPS_URL=''; // tempel URL web app Apps Script (berakhiran /exec)
+const APPS_URL='https://script.google.com/macros/s/AKfycby28_pIRyDuWY_BZ-wGOrq9WuDfbR8wuwb2v7Fe2K5ibA05U2ro3AmHTGfakb1eoZ52Pg/exec'; // tempel URL web app Apps Script (berakhiran /exec)
 const FB={apiKey:"AIzaSyAskGz5tmmHLxNWcxmfXeCTt_4AqA44Bpg",authDomain:"lempar-salju.firebaseapp.com",databaseURL:"https://lempar-salju-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"lempar-salju",storageBucket:"lempar-salju.firebasestorage.app",messagingSenderId:"736255304629",appId:"1:736255304629:web:765a7e3326f2af9d18effc"};
 // ========================
 firebase.initializeApp(FB);
@@ -603,7 +603,7 @@ async function api(aksi,data){
 $('gb').onclick=()=>{$('landing').classList.add('hide');$('guru').classList.remove('hide')};
 $('gok').onclick=async()=>{
  PIN=$('gpin').value.trim();$('gerr0').textContent='';
- if(!APPS_URL){$('g0').classList.add('hide');$('g1').classList.remove('hide');return}
+ if(!APPS_URL){$('g0').classList.add('hide');$('g1').classList.remove('hide');$('gerr').textContent='APPS_URL belum diisi di file game, jadi pilihan kelas dari spreadsheet, soal AI, mode kelompok, dan pengiriman nilai belum aktif.';return}
  $('gok').disabled=true;
  try{
   const j=await api('kelas_daftar');
