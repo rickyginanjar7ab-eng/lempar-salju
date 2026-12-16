@@ -352,12 +352,16 @@ $('go').onclick=begin;$('again').onclick=begin;
 .card h2{margin:0 0 6px}
 .m{color:var(--mute);margin:0 0 8px}
 .err{color:var(--bad);min-height:1.3em;margin:8px 0 0}
-textarea{width:100%;min-height:110px;padding:10px 12px;border-radius:10px;border:2px solid #2a5d80;background:#0f2c45;color:var(--ice);font:inherit;font-size:.9rem}
+textarea{width:100%;min-height:200px;padding:10px 12px;border-radius:10px;border:2px solid #2a5d80;background:#0f2c45;color:var(--ice);font:inherit;font-size:.9rem}
 .big{font-size:3.2rem;font-weight:600;letter-spacing:.15em;color:var(--hot);margin:0}
 .row{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 #qr{background:#fff;padding:8px;border-radius:10px;line-height:0}
 #gl{margin:0;padding:0 0 0 22px;columns:2}
 .btn.alt{background:#2a5d80;color:var(--ice)}
+#gmsg{white-space:pre-line}
+#jml{max-height:240px;overflow:auto;background:#0f2c45;border:2px solid #2a5d80;border-radius:10px;padding:6px}
+#jml label.ck{display:flex;gap:10px;align-items:center;margin:0;padding:8px;color:var(--ice);font-size:1rem}
+#jml input{width:auto}
 </style>
 
 <div class="pg" id="landing"><div>
@@ -365,7 +369,7 @@ textarea{width:100%;min-height:110px;padding:10px 12px;border-radius:10px;border
  <p class="m">Game kuis kelas</p>
  <div class="card" id="cs"><h2>Masuk sebagai siswa</h2>
   <label for="jk">Kode game</label><input id="jk" inputmode="numeric" maxlength="6" autocomplete="off">
-  <label for="jn">Nama</label><input id="jn" maxlength="20" autocomplete="off">
+  <div id="jnw"><label for="jn">Nama</label><input id="jn" maxlength="20" autocomplete="off"></div><div id="jsw" class="hide"><label for="jsel">Pilih namamu</label><select id="jsel"></select></div><div id="jgw" class="hide"><label for="jgn">Nama kelompok</label><input id="jgn" maxlength="24" autocomplete="off"><label>Pilih semua anggota kelompok</label><div id="jml"></div></div>
   <button class="btn" id="jb">Masuk</button>
   <p class="err" id="je"></p>
  </div>
@@ -375,11 +379,14 @@ textarea{width:100%;min-height:110px;padding:10px 12px;border-radius:10px;border
 
 <div class="pg wide hide" id="guru"><div>
  <h1>Panel guru</h1>
- <div class="card" id="g1">
-  <label for="gk">Nama kelas</label><input id="gk" maxlength="20" placeholder="contoh: 7A" autocomplete="off">
+ <div class="card" id="g0"><label for="gpin">PIN guru</label><input id="gpin" type="password" autocomplete="off"><button class="btn" id="gok">Masuk</button><p class="err" id="gerr0"></p></div>
+ <div class="card hide" id="g1">
+  <div id="gks_w" class="hide"><label for="gks">Kelas</label><select id="gks"></select></div><div id="gk_w"><label for="gk">Nama kelas</label><input id="gk" maxlength="20" placeholder="contoh: 7A" autocomplete="off"></div>
   <label for="gd">Durasi game</label>
   <select id="gd"><option value="60">1 menit</option><option value="90" selected>1,5 menit</option><option value="180">3 menit</option><option value="300">5 menit</option></select>
-  <label for="gs">Soal, satu per baris (kosongkan untuk soal contoh)</label>
+  <div id="gnbox" class="hide"><label for="gmode">Mode bermain</label><select id="gmode"><option value="individu">Perorangan</option><option value="kelompok">Kelompok (1 perangkat per kelompok)</option></select><label for="gkol">Isi nilai ke kolom (sheet NilaiPengetahuan)</label><select id="gkol"><option value="">Jangan isi (hanya catat di Nilai Game)</option><option>UH 1</option><option>UH 2</option><option>UH 3</option><option>UH 4</option><option>UH 5</option><option>PTS</option><option>ASAS</option><option>ASAT</option></select><label for="gsem">Semester</label><select id="gsem"><option>Semester 1</option><option>Semester 2</option></select><label for="ggu">Nama guru (opsional)</label><input id="ggu" maxlength="60" placeholder="boleh kosong (otomatis dari sheet)"></div>
+  <div id="gaibox" class="hide"><label for="gt">Topik soal untuk AI</label><input id="gt" maxlength="120" placeholder="contoh: Suhu dan kalor"><label for="gj">Jumlah soal</label><select id="gj"><option>5</option><option selected>10</option><option>15</option><option>20</option></select><button class="btn alt" id="gai">Buat soal dengan AI</button><p class="m" id="gaim"></p></div>
+  <label for="gs">Soal (bisa diedit; kosongkan untuk soal contoh)</label>
   <textarea id="gs" placeholder="12 × 7 = ? | 74 | 84 | 94 | 82 | 2"></textarea>
   <p class="m">Format: soal | pilihan 1 | pilihan 2 | pilihan 3 | pilihan 4 | nomor jawaban benar</p>
   <button class="btn" id="gmake">Buat game</button>
@@ -415,6 +422,7 @@ const now=()=>Date.now()+OFF;
 const DEFQ=BANK.map(q=>q);
 let ref,pref,bref,code,myId,myC=0,started=false,sync=0,DS=90,T0=0,remote={},joinT=0;
 let tmap={},gst='',gm=0,ended=false,gkelas='',gdur=90,rows=[];
+let PIN='',ROS={},SES=null,SESK='',gtopik='',gKol='',gSem='',gGuru='';
 $('start').classList.add('hide');
 $('again').onclick=()=>{location.href=location.pathname};
 const qp=new URLSearchParams(location.search).get('kode');
@@ -422,22 +430,55 @@ if(qp)$('jk').value=qp.replace(/\D/g,'').slice(0,6);
 const err=m=>{$('je').textContent=m};
 
 /* ---------- SISWA ---------- */
-$('jb').onclick=async()=>{
- const k=$('jk').value.trim(),n=$('jn').value.trim();
- if(!/^\d{6}$/.test(k))return err('Kode harus 6 angka.');
- if(!n)return err('Isi nama dulu.');
- err('');
+async function loadSes(k){
+ k=(k||'').trim();SES=null;
+ if(!/^\d{6}$/.test(k))return;
  try{
   const s=await db.ref('sesi/'+k).once('value');
-  if(!s.exists())return err('Kode tidak ditemukan.');
+  if(!s.exists()){err('Kode tidak ditemukan.');return}
   const v=s.val();
-  if(v.status==='selesai')return err('Game ini sudah selesai.');
-  code=k;ref=db.ref('sesi/'+k);myId=db.ref().push().key;myC=Math.floor(Math.random()*6);
-  info={nama:n,kelas:v.kelas};
+  if(v.status==='selesai'){err('Game ini sudah selesai.');return}
+  SES=v;SESK=k;err('');
+  const ro=v.siswa||[];
+  $('jnw').classList.toggle('hide',ro.length>0);
+  const kel=v.mode==='kelompok'&&ro.length>0;
+  $('jsw').classList.toggle('hide',!ro.length||kel);
+  $('jgw').classList.toggle('hide',!kel);
+  $('jml').innerHTML=kel?ro.map(x=>'<label class="ck"><input type="checkbox" value="'+x.id+'"> '+esc(x.n)+'</label>').join(''):'';
+  $('jsel').innerHTML='<option value="">\u2014 pilih namamu \u2014</option>'+ro.map(x=>'<option value="'+x.id+'">'+esc(x.n)+'</option>').join('');
+ }catch(e){err('Gagal terhubung: '+e.message)}
+}
+$('jk').oninput=()=>loadSes($('jk').value);
+$('jb').onclick=async()=>{
+ const k=$('jk').value.trim();
+ if(!/^\d{6}$/.test(k))return err('Kode harus 6 angka.');
+ if(!SES||SESK!==k)await loadSes(k);
+ if(!SES)return;
+ const ro=SES.siswa||[];let id,n,mem=null;
+ if(ro.length&&SES.mode==='kelompok'){
+  n=$('jgn').value.trim();mem=[...document.querySelectorAll('#jml input:checked')].map(c=>c.value);
+  if(!n)return err('Isi nama kelompok dulu.');
+  if(!mem.length)return err('Pilih minimal satu anggota.');
+  id=db.ref().push().key;
+ }else if(ro.length){const x=ro.find(r=>r.id===$('jsel').value);if(!x)return err('Pilih namamu dulu.');id=x.id;n=x.n}
+ else{n=$('jn').value.trim();if(!n)return err('Isi nama dulu.');id=db.ref().push().key}
+ err('');
+ try{
+  code=k;ref=db.ref('sesi/'+k);myId=id;myC=Math.floor(Math.random()*6);
+  if(mem){
+   const cur=(await ref.child('pemain').once('value')).val()||{};
+   for(const pv of Object.values(cur)){
+    if(String(pv.n||'').toLowerCase()===n.toLowerCase())return err('Nama kelompok "'+n+'" sudah dipakai.');
+    const dup=(pv.m||[]).filter(x=>mem.includes(x));
+    if(dup.length)return err(((ro.find(r=>r.id===dup[0])||{}).n||'Seorang anggota')+' sudah ada di kelompok '+pv.n+'.');
+   }
+  }
+  info={nama:n,kelas:SES.kelas};
   pref=ref.child('pemain/'+myId);bref=ref.child('bola');
-  await pref.set({n,c:myC,x:0,y:0,h:100,s:3,p:0,d:0,i:0});
+  const pd={n,c:myC,x:0,y:0,h:100,s:3,p:0,d:0,i:0,kl:0,md:0,bn:0,sl:0};if(mem)pd.m=mem;
+  await pref.set(pd);
   $('cs').classList.add('hide');$('cw').classList.remove('hide');
-  $('jw').textContent='Kamu masuk ke kelas '+v.kelas+'. Menunggu guru memulai…';
+  $('jw').textContent='Halo '+n+'! Kamu masuk ke kelas '+SES.kelas+'. Menunggu guru memulai\u2026';
   ref.child('status').on('value',st=>{
    const x=st.val();
    if(x==='main'&&!started)startMP();
@@ -452,7 +493,7 @@ async function startMP(){
  DS=s.durasi||90;T0=s.mulai;
  BANK.length=0;(s.soal||DEFQ).forEach(q=>BANK.push(q));
  P=[];remote={};B=[];F=[];
- me=mk(info.nama,myC,false);me.id=myId;P.push(me);
+ me=mk(info.nama,myC,false);me.id=myId;me.kl=me.md=me.bn=me.sl=0;P.push(me);
  t=DS;run=true;deck=[...BANK.keys()].sort(()=>Math.random()-.5);qi=0;lock=0;
  $('landing').classList.add('hide');$('end').classList.add('hide');
  ask();
@@ -470,7 +511,7 @@ async function startMP(){
   const v=s.val();if(!v||v.f!==myId||v.at<joinT||!run)return;
   me.score+=v.k?20:5;
   const w=remote[v.to];
-  if(v.k){me.snow+=2;pop(me.x,me.y-44,'KO! +20','#ffd23f');$('msg').textContent='Kamu mengalahkan '+(w?w.name:'lawan')+'!'}
+  if(v.k){me.kl++;me.snow+=2;pop(me.x,me.y-44,'KO! +20','#ffd23f');$('msg').textContent='Kamu mengalahkan '+(w?w.name:'lawan')+'!'}
   else pop(me.x,me.y-24,'+5','#ffd23f');
  });
  sendState();
@@ -485,7 +526,7 @@ function onP(s){
 }
 
 function sendState(){
- pref.update({x:Math.round(me.x),y:Math.round(me.y),h:me.hp,s:me.snow,p:me.score,d:me.dead>0?Math.ceil(me.dead):0,i:me.inv>0?1:0});
+ pref.update({x:Math.round(me.x),y:Math.round(me.y),h:me.hp,s:me.snow,p:me.score,d:me.dead>0?Math.ceil(me.dead):0,i:me.inv>0?1:0,kl:me.kl,md:me.md,bn:me.bn,sl:me.sl});
 }
 
 function throwBall(p,tx,ty){
@@ -519,7 +560,7 @@ function update(dt){
   if(Math.hypot(me.x-b.x,me.y-b.y)<R+6){
    b.l=0;me.stun=.3;me.hp-=20;pop(me.x,me.y-24,'-20','#ff5d6c');
    const ko=me.hp<=0;
-   if(ko){me.hp=0;me.dead=4;me.snow=Math.floor(me.snow/2);$('msg').textContent='Kamu kalah! Hidup lagi dalam 4 detik\u2026'}
+   if(ko){me.md++;me.hp=0;me.dead=4;me.snow=Math.floor(me.snow/2);$('msg').textContent='Kamu kalah! Hidup lagi dalam 4 detik\u2026'}
    else $('msg').textContent=b.o.name+' mengenaimu!';
    ref.child('hit').push({f:b.o.id,to:myId,k:ko?1:0,at:now()});
    if(b.id)bref.child(b.id).remove();
@@ -531,6 +572,19 @@ function update(dt){
  sync+=dt;if(sync>.16){sync=0;sendState()}
 }
 
+function answer(i,btn){
+ if(!run||lock>0)return;
+ const q=BANK[deck[qi]];
+ if(i===q[2]){
+  me.bn++;btn.classList.add('ok');me.snow+=3;me.score+=10;lock=.35;
+  pop(me.x,me.y-24,'+3 salju','#5fd68a');$('msg').textContent='Benar! Dapat 3 salju.';
+  qi++;setTimeout(()=>run&&ask(),350);
+ }else{
+  me.sl++;btn.classList.add('no');lock=1.5;$('msg').textContent='Salah. Tunggu sebentar\u2026';
+  document.querySelectorAll('.opt').forEach(b=>b.disabled=true);
+  setTimeout(()=>{if(!run)return;qi++;ask();$('msg').textContent='Soal baru.'},1500);
+ }
+}
 function finishMP(){
  if(!run)return;
  sendState();
@@ -539,7 +593,40 @@ function finishMP(){
 }
 
 /* ---------- GURU ---------- */
+async function api(aksi,data){
+ if(!APPS_URL)throw new Error('APPS_URL belum diisi di file game');
+ const r=await fetch(APPS_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({aksi,pin:PIN},data||{}))});
+ const j=await r.json();
+ if(!j.ok)throw new Error(j.err||'Permintaan gagal');
+ return j;
+}
 $('gb').onclick=()=>{$('landing').classList.add('hide');$('guru').classList.remove('hide')};
+$('gok').onclick=async()=>{
+ PIN=$('gpin').value.trim();$('gerr0').textContent='';
+ if(!APPS_URL){$('g0').classList.add('hide');$('g1').classList.remove('hide');return}
+ $('gok').disabled=true;
+ try{
+  const j=await api('kelas_daftar');
+  ROS=j.kelas||{};
+  const ks=Object.keys(ROS).sort();
+  if(!ks.length)throw new Error('Daftar siswa kosong. Cek pengaturan sheet di Apps Script.');
+  $('gks').innerHTML=ks.map(k=>'<option value="'+esc(k)+'">'+esc(k)+' ('+ROS[k].length+' siswa)</option>').join('');
+  $('gks_w').classList.remove('hide');$('gk_w').classList.add('hide');$('gaibox').classList.remove('hide');$('gnbox').classList.remove('hide');
+  $('g0').classList.add('hide');$('g1').classList.remove('hide');
+ }catch(e){$('gerr0').textContent=e.message}
+ $('gok').disabled=false;
+};
+$('gai').onclick=async()=>{
+ const tp=$('gt').value.trim();
+ if(!tp){$('gaim').textContent='Isi topik dulu.';return}
+ $('gai').disabled=true;$('gaim').textContent='AI sedang membuat soal\u2026 (bisa 10\u201330 detik)';
+ try{
+  const j=await api('soal_ai',{topik:tp,jumlah:+$('gj').value,kelas:$('gks').value});
+  $('gs').value=j.soal.map(q=>q.t+' | '+q.o.join(' | ')+' | '+(q.b+1)).join('\n');
+  $('gaim').textContent=j.soal.length+' soal dibuat. Periksa dulu, edit kalau perlu, lalu klik Buat game.';
+ }catch(e){$('gaim').textContent='Gagal: '+e.message}
+ $('gai').disabled=false;
+};
 function parseQ(txt){
  const out=[];
  for(const line of txt.split('\n')){
@@ -550,13 +637,16 @@ function parseQ(txt){
  return out;
 }
 $('gmake').onclick=()=>{
- gkelas=$('gk').value.trim();
- if(!gkelas){$('gerr').textContent='Isi nama kelas dulu.';return}
- gdur=+$('gd').value;
+ const roster=ROS[$('gks').value];
+ gkelas=roster?$('gks').value:$('gk').value.trim();
+ if(!gkelas){$('gerr').textContent='Pilih atau isi kelas dulu.';return}
+ gdur=+$('gd').value;gtopik=$('gt').value.trim()||'Lempar Salju';gKol=$('gkol').value;gSem=$('gsem').value.trim();gGuru=$('ggu').value.trim();
  const soal=parseQ($('gs').value);
  code=String(Math.floor(100000+Math.random()*900000));
  ref=db.ref('sesi/'+code);
- ref.set({kelas:gkelas,status:'menunggu',durasi:gdur,soal:soal.length?soal:DEFQ}).then(()=>{
+ const data={kelas:gkelas,status:'menunggu',durasi:gdur,topik:gtopik,soal:soal.length?soal:DEFQ};
+ if(roster){data.siswa=roster.map((n,i)=>({id:'s'+i,n}));data.mode=$('gmode').value}
+ ref.set(data).then(()=>{
   $('g1').classList.add('hide');$('g2').classList.remove('hide');
   $('gcode').textContent=code;
   const url=location.origin+location.pathname+'?kode='+code;
@@ -572,7 +662,7 @@ function gp(s){tmap[s.key]=s.val()}
 function grender(){
  const a=Object.values(tmap).sort((x,y)=>y.p-x.p);
  $('gn').textContent=a.length;
- $('gl').innerHTML=a.map(v=>'<li>'+esc(v.n)+' \u2014 '+v.p+'</li>').join('');
+ $('gl').innerHTML=a.map(v=>'<li>'+esc(v.n)+(v.m?' ['+v.m.length+' anggota]':'')+' \u2014 '+v.p+' <small>('+(v.kl||0)+' kill, '+(v.md||0)+' mati, '+(v.bn||0)+' benar)</small></li>').join('');
  if(gst==='menunggu')$('gstat').textContent='(menunggu)';
  else if(gst==='main'){
   const left=Math.ceil(gdur-(now()-gm)/1000);
@@ -591,20 +681,28 @@ async function endGame(){
 }
 async function sendAll(){
  const s=await ref.child('pemain').once('value');
- rows=Object.values(s.val()||{}).map(v=>({nama:v.n,kelas:gkelas,skor:v.p})).sort((a,b)=>b.skor-a.skor);
+ const nm={};Object.values((await ref.child('siswa').once('value')).val()||{}).forEach(x=>{if(x)nm[x.id]=x.n});
+ rows=[];
+ Object.values(s.val()||{}).forEach(v=>{
+  const base={kelas:gkelas,skor:v.p||0,kill:v.kl||0,mati:v.md||0,benar:v.bn||0,salah:v.sl||0};
+  if(v.m&&v.m.length)v.m.forEach(id=>rows.push(Object.assign({nama:nm[id]||id,kelompok:v.n},base)));
+  else rows.push(Object.assign({nama:v.n,kelompok:''},base));
+ });
+ rows.sort((a,b)=>b.skor-a.skor);
  $('gcsv').classList.remove('hide');$('gsend').classList.remove('hide');
- if(!APPS_URL){$('gmsg').textContent='Nilai siap ('+rows.length+' siswa). URL Apps Script belum diisi, jadi unduh CSV dulu.';return}
+ if(!APPS_URL){$('gmsg').textContent='Nilai siap ('+rows.length+' siswa). APPS_URL belum diisi, jadi unduh CSV dulu.';return}
  try{
-  await fetch(APPS_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({aksi:'nilai_game',game:'Lempar Salju',kelas:gkelas,rows})});
-  $('gmsg').textContent='Nilai '+rows.length+' siswa sudah dikirim ke Apps Script. Cek spreadsheet kamu.';
- }catch(e){$('gmsg').textContent='Gagal mengirim: '+e.message}
+  const j=await api('nilai_game',{game:gtopik,kelas:gkelas,rows,kolom:gKol,semester:gSem,guru:gGuru});
+  $('gmsg').textContent=j.msg;
+ }catch(e){$('gmsg').textContent='Gagal mengirim: '+e.message+'. Kamu bisa klik Kirim ke Apps Script lagi, atau unduh CSV.'}
 }
 $('gsend').onclick=sendAll;
 $('gcsv').onclick=()=>{
  const q=x=>'"'+String(x).replace(/"/g,'""')+'"';
- const c='nama,kelas,skor\n'+rows.map(r=>[r.nama,r.kelas,r.skor].map(q).join(',')).join('\n');
+ const c='nama,kelompok,kelas,kill,mati,benar,salah,skor\n'+rows.map(r=>[r.nama,r.kelompok,r.kelas,r.kill,r.mati,r.benar,r.salah,r.skor].map(q).join(',')).join('\n');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c],{type:'text/csv'}));a.download='nilai-'+gkelas+'.csv';a.click();
 };
+if(qp)loadSes($('jk').value);
 </script>
 </body>
 </html>
