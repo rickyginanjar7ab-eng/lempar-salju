@@ -49,7 +49,7 @@ pre{background:#0f2c45;border-radius:10px;padding:10px;text-align:left;font-size
 <div id="app">
  <div id="stage">
   <canvas id="c" width="900" height="600"></canvas>
-  <div class="hud"><span class="chip">Waktu <b id="t">90</b></span><span class="chip">Salju <b id="sn">0</b></span><span class="chip">Skor <b id="sc">0</b></span><span class="chip">Darah <b id="hp">100</b></span></div>
+  <div class="hud"><span class="chip">Waktu <b id="t">90</b></span><span class="chip">Salju <b id="sn">0</b></span><span class="chip">Skor <b id="sc">0</b></span><span class="chip"><img src="gambar/ikon-hati.png" alt="Darah" class="ico" onerror="this.replaceWith(document.createTextNode('Darah '))"> <b id="hp">100</b></span></div>
   <div class="ov" id="start"><div>
    <h1>Lempar Salju</h1>
    <p>Jawab soal untuk dapat salju, lalu lempar ke lawan. Darah 100, tiap kena −20. Kalau habis kamu KO 4 detik lalu hidup lagi. Sembunyi di balik rumah, pohon, dan gundukan salju: lemparan tidak tembus.</p>
@@ -358,6 +358,7 @@ textarea{width:100%;min-height:200px;padding:10px 12px;border-radius:10px;border
 #qr{background:#fff;padding:8px;border-radius:10px;line-height:0}
 #gl{margin:0;padding:0 0 0 22px;columns:2}
 .btn.alt{background:#2a5d80;color:var(--ice)}
+.ico{height:18px;width:auto;vertical-align:-3px;margin-right:2px}
 #gmsg{white-space:pre-line}
 #jml{max-height:240px;overflow:auto;background:#0f2c45;border:2px solid #2a5d80;border-radius:10px;padding:6px}
 #jml label.ck{display:flex;gap:10px;align-items:center;margin:0;padding:8px;color:var(--ice);font-size:1rem}
@@ -796,7 +797,7 @@ if(qp)loadSes($('jk').value);
 <script>
 /* ===== GAMBAR (opsional): dimuat dari folder gambar/. Jika file tidak ada, dipakai gambar dari kode ===== */
 const IMG={},PARTS={};
-['karakter-orange','karakter-green','karakter-purple','karakter-yellow','karakter-pink','karakter-cyan','igloo','pohon-1','pohon-2','gundukan-1','gundukan-2','balok-es'].forEach(n=>{
+['karakter-orange','karakter-green','karakter-purple','karakter-yellow','karakter-pink','karakter-cyan','igloo','pohon-1','pohon-2','gundukan-1','gundukan-2','balok-es','bola-salju','pagar-tiang','pagar-palang','percikan','boneka-salju','bangku'].forEach(n=>{
  const i=new Image();i.onload=()=>{IMG[n]=i};i.src='gambar/'+n+'.png';
 });
 ctx.imageSmoothingQuality='high';
@@ -859,7 +860,7 @@ function partsFor(p){
 /* --- tempat sembunyi: pemain di balik igloo atau di bawah tajuk pohon tidak terlihat sama sekali --- */
 function hiddenZone(p){
  for(const o of OB){
-  if(o.w){if(IMG['igloo']&&p.x>o.x+6&&p.x<o.x+o.w-6&&p.y>o.y-44&&p.y<o.y-1)return true}
+  if(o.w&&!o.t){if(IMG['igloo']&&p.x>o.x+6&&p.x<o.x+o.w-6&&p.y>o.y-44&&p.y<o.y-1)return true}
   else if(o.t==='t'){if(IMG['pohon-1']){const dx=(p.x-o.x)/52,dy=(p.y-(o.y-90))/55;if(dx*dx+dy*dy<1&&p.y<o.y-14)return true}}
  }
  return false;
@@ -885,17 +886,72 @@ drawP=function(p){
  txt(p.name,p.x,p.y-50,p===me?'#ffd23f':'#fff',14);
  txt('\u2744 '+p.snow,p.x,p.y+R+16,'#d6eefa',12);
 };
+/* --- rintangan tambahan: bangku dan boneka salju --- */
+OB.push({x:340,y:505,w:110,h:28,t:'b'},{t:'s',x:800,y:290,r:20});
+
+/* --- kamera: di layar kecil (HP) tampilan diperbesar dan mengikuti pemain --- */
+const cam={x:0,y:0,z:1,init:false};
+function camUpdate(){
+ const cssW=cv.clientWidth||W;
+ const z=Math.max(1,Math.min(2.2,643/cssW));
+ cam.z=z;
+ if(z<=1.001){cam.x=0;cam.y=0;return}
+ const vw=W/z,vh=H/z;
+ const tx=Math.max(0,Math.min(W-vw,me.x-vw/2)),ty=Math.max(0,Math.min(H-vh,me.y-vh/2));
+ if(!cam.init){cam.x=tx;cam.y=ty;cam.init=true}
+ cam.x+=(tx-cam.x)*.18;cam.y+=(ty-cam.y)*.18;
+}
+const _tb=throwBall;
+throwBall=function(p,tx,ty){return _tb(p,cam.x+tx/cam.z,cam.y+ty/cam.z)};
+
+/* --- pagar dari gambar: palang diulang, tiang tiap 75 px --- */
+const _fence=fence;
+fence=function(){
+ const pt=IMG['pagar-tiang'],pl=IMG['pagar-palang'];
+ if(!pt||!pl)return _fence();
+ const rh=14,tw=rh*pl.width/pl.height;
+ const rail=(x0,y0,len)=>{for(let x=0;x<len;x+=tw)ctx.drawImage(pl,x0+x,y0,tw,rh)};
+ rail(0,8,W);rail(0,H-rh-6,W);
+ for(const x of [8,W-8]){ctx.save();ctx.translate(x,0);ctx.rotate(Math.PI/2);for(let y=0;y<H;y+=tw)ctx.drawImage(pl,y,-rh/2,tw,rh);ctx.restore()}
+ for(let x=0;x<=W;x+=75){sprite(pt,x,30,38);sprite(pt,x,H+4,38)}
+ for(let y=75;y<H-30;y+=75){sprite(pt,8,y+14,38);sprite(pt,W-8,y+14,38)}
+};
+
+/* --- gambar utama: kamera, bola salju, percikan, salju turun, joystick --- */
 draw=function(){
- ghostP=null;_draw();
+ ghostP=null;camUpdate();
+ const jy=joy;joy=null;
+ ctx.save();ctx.scale(cam.z,cam.z);ctx.translate(-cam.x,-cam.y);
+ _draw();
+ const bi=IMG['bola-salju'];
+ if(bi)for(const b of B)ctx.drawImage(bi,b.x-11,b.y-11,22,22);
+ const pi=IMG['percikan'];
+ if(pi)for(const f of F){
+  let cx=f.x,cy,el,dur;
+  if(f.s==='\u2744'){el=.4-f.l;dur=.4;cy=f.y;}
+  else if(f.s==='-20'||f.s==='KO!'){el=1-f.l;dur=.4;cy=f.y+30*el+(f.s==='KO!'?44:24);}
+  else continue;
+  if(el<0||el>dur)continue;
+  const k=el/dur,sz=(f.s==='\u2744'?22:40)+k*(f.s==='\u2744'?26:60);
+  ctx.globalAlpha=1-k;ctx.drawImage(pi,cx-sz/2,cy-sz/2,sz,sz);ctx.globalAlpha=1;
+ }
  if(ghostP){ // diri sendiri tetap terlihat samar saat bersembunyi
   const p=ghostP,c=partsFor(p);
   ctx.globalAlpha=.4;
   if(c)sprite(c.im,p.x,p.y+R+2,56);else _drawP(p);
   ctx.globalAlpha=1;txt('(bersembunyi)',p.x,p.y-50,'#ffd23f',12);
  }
+ ctx.restore();joy=jy;
+ // salju turun halus (koordinat layar)
+ const tt=performance.now()/1000;ctx.fillStyle='rgba(150,195,225,.65)';
+ for(let i=0;i<46;i++){const x=(((i*173+tt*(8+i%5*4)+Math.sin(tt+i)*10)%W)+W)%W,y=(i*91+tt*(22+i%7*6))%H;ctx.beginPath();ctx.arc(x,y,1+(i%3)*.7,0,7);ctx.fill()}
+ if(joy){const c=v=>Math.max(-40,Math.min(40,v));ctx.strokeStyle='rgba(22,34,45,.5)';ctx.lineWidth=3;ell(joy.x0,joy.y0,40,40,0,1);ell(joy.x0+c(joy.cx-joy.x0),joy.y0+c(joy.cy-joy.y0),16,16,'rgba(22,34,45,.45)')}
 };
+
 drawObj=function(o){
  let im=null;
+ if(o.t==='b'){im=IMG['bangku'];if(im){sprite(im,o.x+o.w/2,o.y+o.h+8,o.w*1.35*im.height/im.width);return}ctx.fillStyle='#8a5a3a';ctx.fillRect(o.x,o.y,o.w,o.h);return}
+ if(o.t==='s'){im=IMG['boneka-salju'];if(im){sprite(im,o.x,o.y+22,110*im.height/im.width);return}ctx.lineWidth=3;ctx.strokeStyle=OLN;ell(o.x,o.y,o.r,o.r,'#fff',1);return}
  if(o.w){im=IMG['igloo'];if(im){sprite(im,o.x+o.w/2,o.y+o.h+8,o.w*1.4*im.height/im.width);return}}
  else if(o.t==='t'){im=IMG['pohon-1'];if(im){sprite(im,o.x,o.y+16,170);return}}
  else if(o.t==='i'){im=IMG['balok-es'];if(im){ell(o.x+8,o.y+o.r*.9,o.r+10,10,'rgba(60,80,100,.28)');sprite(im,o.x,o.y+o.r*.95,o.r*2.2*im.height/im.width);return}}
