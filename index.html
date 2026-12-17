@@ -464,7 +464,11 @@ $('jb').onclick=async()=>{
  else{n=$('jn').value.trim();if(!n)return err('Isi nama dulu.');id=db.ref().push().key}
  err('');
  try{
-  code=k;ref=db.ref('sesi/'+k);myId=id;myC=Math.floor(Math.random()*6);
+  code=k;ref=db.ref('sesi/'+k);myId=id;
+  const cur0=(await ref.child('pemain').once('value')).val()||{};
+  const cnt=[0,0,0,0,0,0];Object.values(cur0).forEach(v=>{if(v&&v.c>=0&&v.c<6)cnt[v.c]++});
+  const mn=Math.min(...cnt),opts=cnt.map((c,i)=>c===mn?i:-1).filter(i=>i>=0);
+  myC=opts[Math.floor(Math.random()*opts.length)];
   if(mem){
    const cur=(await ref.child('pemain').once('value')).val()||{};
    for(const pv of Object.values(cur)){
@@ -706,27 +710,104 @@ if(qp)loadSes($('jk').value);
 </script>
 <script>
 /* ===== GAMBAR (opsional): dimuat dari folder gambar/. Jika file tidak ada, dipakai gambar dari kode ===== */
-const IMG={};
+const IMG={},PARTS={};
 ['karakter-orange','karakter-green','karakter-purple','karakter-yellow','karakter-pink','karakter-cyan','igloo','pohon-1','pohon-2','gundukan-1','gundukan-2','balok-es'].forEach(n=>{
  const i=new Image();i.onload=()=>{IMG[n]=i};i.src='gambar/'+n+'.png';
 });
 ctx.imageSmoothingQuality='high';
 const CNAME=['orange','green','purple','yellow','pink','cyan'];
 function sprite(im,cx,by,h){const w=im.width*h/im.height;ctx.drawImage(im,cx-w/2,by-h,w,h)}
-const _drawP=drawP,_drawObj=drawObj;
+
+/* --- karakter dipecah: badan, 2 tangan, 2 kaki; mata digambar terpisah --- */
+function makeParts(im){
+ try{
+  const W=im.width,H=im.height,Z=v=>Math.round(v);
+  const mk=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;return c};
+  const full=mk(),fx=full.getContext('2d');fx.drawImage(im,0,0);
+  const RC=(x0,y0,x1,y1)=>[Z(x0*W),Z(y0*H),Z(x1*W),Z(y1*H)];
+  const aL=RC(0,.41,.105,.72),aR=RC(.895,.41,1,.72),fL=RC(.17,.905,.43,1),fR=RC(.57,.905,.83,1);
+  // potongan sedikit tumpang tindih (2 px) supaya tidak ada garis sambungan
+  const cut=(r,l,t,rr,b)=>{const x0=Math.max(0,r[0]-l),y0=Math.max(0,r[1]-t),x1=Math.min(W,r[2]+rr),y1=Math.min(H,r[3]+b);const c=mk(),g=c.getContext('2d');g.drawImage(full,x0,y0,x1-x0,y1-y0,x0,y0,x1-x0,y1-y0);return c};
+  const pt={W,H,armL:cut(aL,0,2,2,2),armR:cut(aR,2,2,0,2),footL:cut(fL,2,2,2,0),footR:cut(fR,2,2,2,0)};
+  const body=mk(),bx=body.getContext('2d');bx.drawImage(im,0,0);
+  bx.globalCompositeOperation='destination-out';
+  for(const r of [aL,aR,fL,fR])bx.fillRect(r[0],r[1],r[2]-r[0],r[3]-r[1]);
+  bx.globalCompositeOperation='source-over';
+  const px=(x,y)=>{const d=fx.getImageData(Z(x*W),Z(y*H),1,1).data;return 'rgb('+d[0]+','+d[1]+','+d[2]+')'};
+  // warna garis tepi: piksel tergelap di sepanjang bagian atas kepala
+  const st=fx.getImageData(Z(W/2),0,1,Z(.06*H)).data;let bi=0,bs=1e9;
+  for(let k=0;k<st.length;k+=4){const s=st[k]+st[k+1]+st[k+2];if(st[k+3]>200&&s<bs){bs=s;bi=k}}
+  const oc='rgb('+st[bi]+','+st[bi+1]+','+st[bi+2]+')';
+  // garis tepi badan di sisi yang terbuka saat tangan terayun
+  bx.strokeStyle=oc;bx.lineWidth=Math.max(2,.011*W);bx.lineCap='round';bx.beginPath();
+  bx.moveTo(aL[2]+.5,Z(.45*H));bx.lineTo(aL[2]+.5,Z(.70*H));bx.moveTo(aR[0]-.5,Z(.45*H));bx.lineTo(aR[0]-.5,Z(.70*H));bx.stroke();
+  // hapus mata dari badan (mata digambar terpisah agar bisa bergerak dan berkedip)
+  for(const ex of [.355,.645]){bx.fillStyle=px(ex,.225);bx.beginPath();bx.ellipse(ex*W,.31*H,.052*W,.062*H,0,0,7);bx.fill()}
+  pt.body=body;return pt;
+ }catch(e){return null}
+}
+function drawChar(pt,x,by,h,p,mv){
+ const W=pt.W,H=pt.H,s=h/H,t0=performance.now()/1000,ph=p.ph||0;
+ const sw=mv?Math.sin(t0*11):0;
+ const squash=mv?1+Math.cos(t0*22)*.025:1+Math.sin(t0*2.2+ph)*.012;
+ ctx.save();
+ ctx.translate(x+(p.stun>0?(Math.random()-.5)*3:0),by);ctx.scale(s,s*squash);ctx.translate(-W/2,-H);
+ ctx.translate(W/2,H);ctx.rotate(sw*.05);ctx.translate(-W/2,-H);
+ ctx.drawImage(pt.footL,0,-Math.max(0,sw)*H*.035);
+ ctx.drawImage(pt.footR,0,-Math.max(0,-sw)*H*.035);
+ ctx.drawImage(pt.body,0,0);
+ const aa=mv?sw*.28:Math.sin(t0*2+ph)*.06;
+ const arm=(c,ax,ay,a)=>{ctx.save();ctx.translate(ax,ay);ctx.rotate(a);ctx.translate(-ax,-ay);ctx.drawImage(c,0,0);ctx.restore()};
+ arm(pt.armL,.105*W,.43*H,-aa);arm(pt.armR,.895*W,.43*H,aa);
+ const lx=(p.lx||0)*.035*W,ly=(p.ly||0)*.02*H,bl=((t0+ph)%4.2)<.13?.12:1;
+ ctx.fillStyle='#2a1b14';
+ for(const ex of [.355,.645]){ctx.beginPath();ctx.ellipse(ex*W+lx,.31*H+ly,.032*W,.0375*H*bl,0,0,7);ctx.fill()}
+ ctx.restore();
+}
+function partsFor(p){
+ const n='karakter-'+CNAME[COLORS.indexOf(p.col)],im=IMG[n];
+ if(!im)return null;
+ if(PARTS[n]===undefined)PARTS[n]=makeParts(im);
+ return {im,pt:PARTS[n]};
+}
+
+/* --- tempat sembunyi: pemain di balik igloo atau di bawah tajuk pohon tidak terlihat sama sekali --- */
+function hiddenZone(p){
+ for(const o of OB){
+  if(o.w){if(IMG['igloo']&&p.x>o.x+6&&p.x<o.x+o.w-6&&p.y>o.y-44&&p.y<o.y-1)return true}
+  else if(o.t==='t'){if(IMG['pohon-1']){const dx=(p.x-o.x)/52,dy=(p.y-(o.y-90))/55;if(dx*dx+dy*dy<1&&p.y<o.y-14)return true}}
+ }
+ return false;
+}
+let ghostP=null;
+const _drawP=drawP,_drawObj=drawObj,_draw=draw;
 drawP=function(p){
- const im=IMG['karakter-'+CNAME[COLORS.indexOf(p.col)]];
- if(!im)return _drawP(p);
- const mv=Math.abs(p.x-(p.px===undefined?p.x:p.px))>.1;p.px=p.x;
+ if(hiddenZone(p)){if(p===me)ghostP=p;return}
+ const c=partsFor(p);
+ if(!c)return _drawP(p);
+ const dx=p.x-(p.px===undefined?p.x:p.px),dy=p.y-(p.py===undefined?p.y:p.py);
+ const mv=Math.hypot(dx,dy)>.15;
+ if(mv){p.lx=Math.abs(dx)>.15?Math.sign(dx):0;p.ly=Math.abs(dy)>.15?Math.sign(dy):0}
+ p.px=p.x;p.py=p.y;if(p.ph===undefined)p.ph=Math.random()*6;
  ell(p.x,p.y+R-1,R+6,7,'rgba(60,80,100,.3)');
- if(p.dead>0){ctx.globalAlpha=.35;sprite(im,p.x,p.y+R+2,56);ctx.globalAlpha=1;txt('\u2716 '+Math.ceil(p.dead),p.x,p.y+4,'#fff',16);return}
- const bob=mv?Math.abs(Math.sin(performance.now()/90))*3:0;
- ctx.globalAlpha=p.inv>0&&Math.floor(t*10)%2?.45:(p.stun>0?.65:1);
- sprite(im,p.x,p.y+R+2-bob,56);ctx.globalAlpha=1;
+ if(p.dead>0){ctx.globalAlpha=.35;sprite(c.im,p.x,p.y+R+2,56);ctx.globalAlpha=1;txt('\u2716 '+Math.ceil(p.dead),p.x,p.y+4,'#fff',16);return}
+ ctx.globalAlpha=p.inv>0&&Math.floor(t*10)%2?.45:(p.stun>0?.7:1);
+ if(c.pt)drawChar(c.pt,p.x,p.y+R+2-(mv?Math.abs(Math.sin(performance.now()/90))*3:0),56,p,mv);
+ else sprite(c.im,p.x,p.y+R+2,56);
+ ctx.globalAlpha=1;
  ctx.fillStyle=OLN;ctx.fillRect(p.x-21,p.y-46,42,8);
  ctx.fillStyle=p.hp>50?'#5fd68a':p.hp>25?'#ffd23f':'#ff5d6c';ctx.fillRect(p.x-19,p.y-44,38*p.hp/100,4);
  txt(p.name,p.x,p.y-50,p===me?'#ffd23f':'#fff',14);
  txt('\u2744 '+p.snow,p.x,p.y+R+16,'#d6eefa',12);
+};
+draw=function(){
+ ghostP=null;_draw();
+ if(ghostP){ // diri sendiri tetap terlihat samar saat bersembunyi
+  const p=ghostP,c=partsFor(p);
+  ctx.globalAlpha=.4;
+  if(c)sprite(c.im,p.x,p.y+R+2,56);else _drawP(p);
+  ctx.globalAlpha=1;txt('(bersembunyi)',p.x,p.y-50,'#ffd23f',12);
+ }
 };
 drawObj=function(o){
  let im=null;
