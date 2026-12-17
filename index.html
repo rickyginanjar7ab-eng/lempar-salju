@@ -704,5 +704,38 @@ $('gcsv').onclick=()=>{
 };
 if(qp)loadSes($('jk').value);
 </script>
+<script>
+/* ===== GAMBAR (opsional): dimuat dari folder gambar/. Jika file tidak ada, dipakai gambar dari kode ===== */
+const IMG={};
+['karakter-orange','karakter-green','karakter-purple','karakter-yellow','karakter-pink','karakter-cyan','igloo','pohon-1','pohon-2','gundukan-1','gundukan-2','balok-es'].forEach(n=>{
+ const i=new Image();i.onload=()=>{IMG[n]=i};i.src='gambar/'+n+'.png';
+});
+ctx.imageSmoothingQuality='high';
+const CNAME=['orange','green','purple','yellow','pink','cyan'];
+function sprite(im,cx,by,h){const w=im.width*h/im.height;ctx.drawImage(im,cx-w/2,by-h,w,h)}
+const _drawP=drawP,_drawObj=drawObj;
+drawP=function(p){
+ const im=IMG['karakter-'+CNAME[COLORS.indexOf(p.col)]];
+ if(!im)return _drawP(p);
+ const mv=Math.abs(p.x-(p.px===undefined?p.x:p.px))>.1;p.px=p.x;
+ ell(p.x,p.y+R-1,R+6,7,'rgba(60,80,100,.3)');
+ if(p.dead>0){ctx.globalAlpha=.35;sprite(im,p.x,p.y+R+2,56);ctx.globalAlpha=1;txt('\u2716 '+Math.ceil(p.dead),p.x,p.y+4,'#fff',16);return}
+ const bob=mv?Math.abs(Math.sin(performance.now()/90))*3:0;
+ ctx.globalAlpha=p.inv>0&&Math.floor(t*10)%2?.45:(p.stun>0?.65:1);
+ sprite(im,p.x,p.y+R+2-bob,56);ctx.globalAlpha=1;
+ ctx.fillStyle=OLN;ctx.fillRect(p.x-21,p.y-46,42,8);
+ ctx.fillStyle=p.hp>50?'#5fd68a':p.hp>25?'#ffd23f':'#ff5d6c';ctx.fillRect(p.x-19,p.y-44,38*p.hp/100,4);
+ txt(p.name,p.x,p.y-50,p===me?'#ffd23f':'#fff',14);
+ txt('\u2744 '+p.snow,p.x,p.y+R+16,'#d6eefa',12);
+};
+drawObj=function(o){
+ let im=null;
+ if(o.w){im=IMG['igloo'];if(im){sprite(im,o.x+o.w/2,o.y+o.h+8,o.w*1.4*im.height/im.width);return}}
+ else if(o.t==='t'){im=IMG['pohon-1'];if(im){sprite(im,o.x,o.y+16,170);return}}
+ else if(o.t==='i'){im=IMG['balok-es'];if(im){ell(o.x+8,o.y+o.r*.9,o.r+10,10,'rgba(60,80,100,.28)');sprite(im,o.x,o.y+o.r*.95,o.r*2.2*im.height/im.width);return}}
+ else{im=(OB.indexOf(o)%2&&IMG['gundukan-2'])||IMG['gundukan-1'];if(im){sprite(im,o.x,o.y+o.r*.6,o.r*2.6*im.height/im.width);return}}
+ _drawObj(o);
+};
+</script>
 </body>
 </html>
