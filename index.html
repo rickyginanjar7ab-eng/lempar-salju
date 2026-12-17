@@ -362,6 +362,19 @@ textarea{width:100%;min-height:200px;padding:10px 12px;border-radius:10px;border
 #jml{max-height:240px;overflow:auto;background:#0f2c45;border:2px solid #2a5d80;border-radius:10px;padding:6px}
 #jml label.ck{display:flex;gap:10px;align-items:center;margin:0;padding:8px;color:var(--ice);font-size:1rem}
 #jml input{width:auto}
+.qc{background:#0f2c45;border:2px solid #2a5d80;border-radius:12px;padding:10px;margin:10px 0}
+.qh{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;color:var(--mute);font-size:.95rem}
+.qc textarea{min-height:64px;margin-bottom:6px}
+.qo{display:flex;gap:8px;align-items:center;margin:5px 0}
+.qo input[type=radio]{width:auto;flex:none;transform:scale(1.5);accent-color:#5fd68a;margin:0 6px}
+.qo input[type=text]{flex:1;min-width:0}
+.qo.ok input[type=text]{border-color:var(--ok);background:#14412f}
+.qx{background:none;border:0;color:var(--mute);font:inherit;cursor:pointer;padding:4px 8px;border-radius:8px}
+.qx[data-a=del]{color:var(--bad)}
+.qx:hover{background:#12344f}
+.row2{display:flex;gap:8px;align-items:center}
+.row2 select{flex:1;min-width:0}
+.row2 .btn{width:auto;flex:none;margin-top:0;padding:11px 16px;font-size:1rem}
 </style>
 
 <div class="pg" id="landing"><div>
@@ -386,9 +399,12 @@ textarea{width:100%;min-height:200px;padding:10px 12px;border-radius:10px;border
   <select id="gd"><option value="60">1 menit</option><option value="90" selected>1,5 menit</option><option value="180">3 menit</option><option value="300">5 menit</option><option value="600">10 menit</option><option value="900">15 menit</option><option value="1200">20 menit</option><option value="1800">30 menit</option></select>
   <div id="gnbox" class="hide"><label for="gmode">Mode bermain</label><select id="gmode"><option value="individu">Perorangan</option><option value="kelompok">Kelompok (1 perangkat per kelompok)</option></select><label for="gkol">Isi nilai ke kolom (sheet NilaiPengetahuan)</label><select id="gkol"><option value="">Jangan isi (hanya catat di Nilai Game)</option><option>UH 1</option><option>UH 2</option><option>UH 3</option><option>UH 4</option><option>UH 5</option><option>PTS</option><option>ASAS</option><option>ASAT</option></select><label for="gsem">Semester</label><select id="gsem"><option>Semester 1</option><option>Semester 2</option></select><label for="ggu">Nama guru (opsional)</label><input id="ggu" maxlength="60" placeholder="boleh kosong (otomatis dari sheet)"></div>
   <div id="gaibox" class="hide"><label for="gt">Topik soal untuk AI</label><input id="gt" maxlength="120" placeholder="contoh: Suhu dan kalor"><label for="gj">Jumlah soal</label><select id="gj"><option>5</option><option selected>10</option><option>15</option><option>20</option><option>25</option><option>30</option></select><button class="btn alt" id="gai">Buat soal dengan AI</button><p class="m" id="gaim"></p></div>
-  <label for="gs">Soal (bisa diedit; kosongkan untuk soal contoh)</label>
-  <textarea id="gs" placeholder="12 × 7 = ? | 74 | 84 | 94 | 82 | 2"></textarea>
-  <p class="m">Format: soal | pilihan 1 | pilihan 2 | pilihan 3 | pilihan 4 | nomor jawaban benar</p>
+  <div id="gbank" class="hide"><label for="gbs">Bank soal tersimpan</label><div class="row2"><select id="gbs"></select><button class="btn alt" id="gbload" type="button">Pakai</button><button class="btn alt" id="gbdel" type="button">Hapus</button></div><p class="m" id="gbmsg"></p></div>
+  <h2 style="margin-top:14px">Soal (<span id="gqn">0</span>)</h2>
+  <p class="m" id="gqhint">Belum ada soal. Buat dengan AI, pakai dari bank soal, atau tambah sendiri. Kalau dikosongkan, dipakai soal contoh.</p>
+  <div id="qlist"></div>
+  <div class="row2"><button class="btn alt" id="gqadd" type="button">+ Tambah soal</button><button class="btn alt" id="gqclr" type="button">Kosongkan</button></div>
+  <div id="gsave" class="hide"><label for="gjudul">Simpan soal ini ke bank (judul)</label><input id="gjudul" maxlength="80" placeholder="contoh: Suhu dan Kalor, kelas 7"><button class="btn alt" id="gbsave" type="button">Simpan ke bank soal</button></div>
   <button class="btn" id="gmake">Buat game</button>
   <p class="err" id="gerr"></p>
  </div>
@@ -615,10 +631,74 @@ $('gok').onclick=async()=>{
   const ks=Object.keys(ROS).sort();
   if(!ks.length)throw new Error('Daftar siswa kosong. Cek pengaturan sheet di Apps Script.');
   $('gks').innerHTML=ks.map(k=>'<option value="'+esc(k)+'">'+esc(k)+' ('+ROS[k].length+' siswa)</option>').join('');
-  $('gks_w').classList.remove('hide');$('gk_w').classList.add('hide');$('gaibox').classList.remove('hide');$('gnbox').classList.remove('hide');
+  $('gks_w').classList.remove('hide');$('gk_w').classList.add('hide');$('gaibox').classList.remove('hide');$('gnbox').classList.remove('hide');BANKON=true;$('gbank').classList.remove('hide');renderQ();loadBank().catch(e=>{$('gbmsg').textContent='Bank soal belum aktif: '+e.message});
   $('g0').classList.add('hide');$('g1').classList.remove('hide');
  }catch(e){$('gerr0').textContent=e.message}
  $('gok').disabled=false;
+};
+let QS=[],CURID=null,CURJ='',BANKON=false;
+function renderQ(){
+ $('gqn').textContent=QS.length;
+ $('gqhint').classList.toggle('hide',QS.length>0);
+ $('gsave').classList.toggle('hide',!(BANKON&&QS.length));
+ $('qlist').innerHTML=QS.map((q,i)=>'<div class="qc" data-i="'+i+'"><div class="qh"><b>Soal '+(i+1)+'</b><span><button type="button" class="qx" data-a="up" aria-label="Naikkan">\u25B2</button><button type="button" class="qx" data-a="down" aria-label="Turunkan">\u25BC</button><button type="button" class="qx" data-a="del">Hapus</button></span></div><textarea data-f="t" placeholder="Tulis pertanyaan">'+esc(q.t)+'</textarea>'+q.o.map((o,k)=>'<div class="qo'+(q.b===k?' ok':'')+'"><input type="radio" name="b'+i+'" data-f="b" value="'+k+'"'+(q.b===k?' checked':'')+' aria-label="Jawaban benar '+'ABCD'[k]+'"><input type="text" data-f="o" data-k="'+k+'" value="'+esc(o)+'" placeholder="Pilihan '+'ABCD'[k]+'"></div>').join('')+'</div>').join('');
+}
+$('qlist').addEventListener('input',e=>{
+ const c=e.target.closest('.qc');if(!c)return;
+ const i=+c.dataset.i,f=e.target.dataset.f;
+ if(f==='t')QS[i].t=e.target.value;
+ else if(f==='o')QS[i].o[+e.target.dataset.k]=e.target.value;
+});
+$('qlist').addEventListener('change',e=>{
+ if(e.target.dataset.f!=='b')return;
+ const c=e.target.closest('.qc'),i=+c.dataset.i;QS[i].b=+e.target.value;
+ c.querySelectorAll('.qo').forEach((d,k)=>d.classList.toggle('ok',k===QS[i].b));
+});
+$('qlist').addEventListener('click',e=>{
+ const a=e.target.dataset.a;if(!a)return;
+ const i=+e.target.closest('.qc').dataset.i;
+ if(a==='del')QS.splice(i,1);
+ else if(a==='up'&&i>0)[QS[i-1],QS[i]]=[QS[i],QS[i-1]];
+ else if(a==='down'&&i<QS.length-1)[QS[i+1],QS[i]]=[QS[i],QS[i+1]];
+ renderQ();
+});
+$('gqadd').onclick=()=>{QS.push({t:'',o:['','','',''],b:0});renderQ();const a=document.querySelectorAll('#qlist textarea');a[a.length-1].focus()};
+$('gqclr').onclick=()=>{if(QS.length&&!confirm('Hapus semua soal di daftar ini? (Soal di bank tidak ikut terhapus)'))return;QS=[];CURID=null;CURJ='';renderQ()};
+function cleanQ(){return QS.map(q=>({t:q.t.trim(),o:q.o.map(x=>x.trim()),b:q.b}))}
+function badQ(){const c=cleanQ();return c.findIndex(q=>!q.t||q.o.some(x=>!x)||q.b<0||q.b>3)}
+async function loadBank(){
+ const j=await api('bank_daftar');
+ $('gbs').innerHTML=(j.daftar||[]).length?j.daftar.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.judul)+' ('+b.jumlah+' soal'+(b.tgl?', '+esc(b.tgl):'')+')</option>').join(''):'<option value="">(belum ada yang tersimpan)</option>';
+}
+$('gbload').onclick=async()=>{
+ const id=$('gbs').value;if(!id)return;
+ if(QS.length&&!confirm('Ganti '+QS.length+' soal yang ada dengan soal dari bank?'))return;
+ $('gbmsg').textContent='Memuat\u2026';
+ try{
+  const j=await api('bank_ambil',{id});
+  QS=j.soal.map(q=>({t:q.t,o:q.o.slice(),b:q.b}));CURID=id;CURJ=j.judul;$('gjudul').value=j.judul;
+  renderQ();$('gbmsg').textContent='Dimuat: '+j.judul+' ('+QS.length+' soal). Bisa diedit sebelum dipakai.';
+ }catch(e){$('gbmsg').textContent='Gagal memuat: '+e.message}
+};
+$('gbdel').onclick=async()=>{
+ const id=$('gbs').value;if(!id)return;
+ const t=$('gbs').options[$('gbs').selectedIndex].text;
+ if(!confirm('Hapus "'+t+'" dari bank soal? Ini tidak bisa dibatalkan.'))return;
+ try{await api('bank_hapus',{id});if(CURID===id){CURID=null;CURJ=''}await loadBank();$('gbmsg').textContent='Terhapus.'}
+ catch(e){$('gbmsg').textContent='Gagal menghapus: '+e.message}
+};
+$('gbsave').onclick=async()=>{
+ const judul=$('gjudul').value.trim();
+ if(!judul){$('gbmsg').textContent='Isi judul dulu.';return}
+ const b=badQ();
+ if(b>=0){$('gbmsg').textContent='Soal nomor '+(b+1)+' belum lengkap (isi soal, 4 pilihan, dan tandai jawaban benar).';return}
+ $('gbsave').disabled=true;
+ try{
+  const j=await api('bank_simpan',{id:(CURID&&judul===CURJ)?CURID:'',judul,soal:cleanQ()});
+  CURID=j.id;CURJ=judul;await loadBank();$('gbs').value=j.id;
+  $('gbmsg').textContent=j.msg;
+ }catch(e){$('gbmsg').textContent='Gagal menyimpan: '+e.message}
+ $('gbsave').disabled=false;
 };
 $('gai').onclick=async()=>{
  const tp=$('gt').value.trim();
@@ -626,7 +706,8 @@ $('gai').onclick=async()=>{
  $('gai').disabled=true;$('gaim').textContent='AI sedang membuat soal\u2026 (bisa 10\u201330 detik)';
  try{
   const j=await api('soal_ai',{topik:tp,jumlah:+$('gj').value,kelas:$('gks').value});
-  $('gs').value=j.soal.map(q=>q.t+' | '+q.o.join(' | ')+' | '+(q.b+1)).join('\n');
+  if(QS.length&&!confirm('Ganti '+QS.length+' soal yang ada dengan hasil AI?')){$('gaim').textContent='Dibatalkan.';$('gai').disabled=false;return}
+  QS=j.soal.map(q=>({t:q.t,o:q.o.slice(),b:q.b}));CURID=null;CURJ='';$('gjudul').value=tp;renderQ();
   $('gaim').textContent=j.soal.length+' soal dibuat. Periksa dulu, edit kalau perlu, lalu klik Buat game.';
  }catch(e){$('gaim').textContent='Gagal: '+e.message}
  $('gai').disabled=false;
@@ -645,7 +726,10 @@ $('gmake').onclick=()=>{
  gkelas=roster?$('gks').value:$('gk').value.trim();
  if(!gkelas){$('gerr').textContent='Pilih atau isi kelas dulu.';return}
  gdur=+$('gd').value;gtopik=$('gt').value.trim()||'Lempar Salju';gKol=$('gkol').value;gSem=$('gsem').value.trim();gGuru=$('ggu').value.trim();
- const soal=parseQ($('gs').value);
+ const bq=badQ();
+ if(bq>=0){$('gerr').textContent='Soal nomor '+(bq+1)+' belum lengkap (isi soal, 4 pilihan, dan tandai jawaban benar).';return}
+ const soal=cleanQ().map(q=>[q.t,q.o,q.b]);
+ $('gerr').textContent='';
  code=String(Math.floor(100000+Math.random()*900000));
  ref=db.ref('sesi/'+code);
  const data={kelas:gkelas,status:'menunggu',durasi:gdur,topik:gtopik,soal:soal.length?soal:DEFQ};
@@ -706,6 +790,7 @@ $('gcsv').onclick=()=>{
  const c='nama,kelompok,kelas,kill,mati,benar,salah,skor\n'+rows.map(r=>[r.nama,r.kelompok,r.kelas,r.kill,r.mati,r.benar,r.salah,r.skor].map(q).join(',')).join('\n');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c],{type:'text/csv'}));a.download='nilai-'+gkelas+'.csv';a.click();
 };
+renderQ();
 if(qp)loadSes($('jk').value);
 </script>
 <script>
