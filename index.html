@@ -46,6 +46,13 @@ pre{background:#0f2c45;border-radius:10px;padding:10px;text-align:left;font-size
 </style>
 </head>
 <body>
+<div id="splash" role="dialog" aria-label="Selamat datang di KhafaTech"><div class="sp-flakes"></div><div class="sp-in">
+ <div class="sp-card"><img src="gambar/khafatech.jpg" alt="KhafaTech" onerror="this.remove()"></div>
+ <h2 class="sp-t"><span>Welcome</span><span>to</span><span>KhafaTech</span></h2>
+ <p class="sp-s">Digital Education Solutions</p>
+ <p class="sp-h">Ketuk untuk melanjutkan</p>
+</div></div>
+<button id="mus" type="button" aria-label="Musik latar">🎵</button>
 <div id="app">
  <div id="stage">
   <canvas id="c" width="900" height="600"></canvas>
@@ -389,6 +396,32 @@ textarea{width:100%;min-height:200px;padding:10px 12px;border-radius:10px;border
 .btn.alt{background:#2a5d80;color:var(--ice)}
 .ico{height:18px;width:auto;vertical-align:-3px;margin-right:2px}
 #snd{pointer-events:auto;cursor:pointer;border:0;color:var(--ice);font:inherit;line-height:1}
+.brand{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.by{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:.85rem}
+.by .lg{background:#f4f7fb;border-radius:12px;padding:3px 8px;line-height:0}
+.by img{height:62px;width:auto;mix-blend-mode:multiply}
+#mus{position:fixed;right:12px;bottom:12px;z-index:200;width:42px;height:42px;border-radius:50%;border:0;background:rgba(18,52,79,.88);color:var(--ice);font-size:1.2rem;cursor:pointer;display:grid;place-items:center}
+#mus.off{opacity:.6}
+#mus:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+#splash{position:fixed;inset:0;z-index:300;background:radial-gradient(circle at 50% 35%,#1a4a6e,#0b2236 70%);display:flex;align-items:center;justify-content:center;text-align:center;transition:opacity .6s,visibility .6s;cursor:pointer;overflow:hidden;padding:16px}
+#splash.out{opacity:0;visibility:hidden}
+.sp-flakes{position:absolute;inset:0;pointer-events:none}
+.sp-flakes i{position:absolute;top:-12px;border-radius:50%;background:#cfe9f8;opacity:.8;animation:spFall linear infinite}
+@keyframes spFall{to{transform:translate(30px,110vh)}}
+.sp-in{position:relative}
+.sp-card{background:#f4f7fb;border-radius:28px;padding:14px;width:min(64vw,300px);margin:0 auto 22px;box-shadow:0 18px 50px rgba(0,0,0,.45);animation:spIn 1s cubic-bezier(.2,.9,.3,1.3) both}
+.sp-card img{width:100%;display:block;mix-blend-mode:multiply}
+@keyframes spIn{from{opacity:0;transform:scale(.4) rotate(-8deg)}to{opacity:1;transform:none}}
+.sp-t{font-size:clamp(1.6rem,6.5vw,2.6rem);margin:0;display:flex;gap:.35em;justify-content:center;flex-wrap:wrap}
+.sp-t span{opacity:0;transform:translateY(16px);animation:spUp .7s ease forwards}
+.sp-t span:nth-child(1){animation-delay:.9s}
+.sp-t span:nth-child(2){animation-delay:1.15s}
+.sp-t span:nth-child(3){animation-delay:1.4s;background:linear-gradient(90deg,#4cc9f0,#ff8a3d);-webkit-background-clip:text;background-clip:text;color:transparent}
+@keyframes spUp{to{opacity:1;transform:none}}
+.sp-s{color:var(--mute);margin:.5rem 0 0;opacity:0;animation:spUp .7s 1.9s ease forwards}
+.sp-h{color:#7fa7c2;font-size:.85rem;margin-top:26px;opacity:0;animation:spBlink 1.6s 2.6s infinite}
+@keyframes spBlink{0%,100%{opacity:.25}50%{opacity:.9}}
+@media (prefers-reduced-motion:reduce){.sp-card,.sp-t span,.sp-s{animation:none;opacity:1;transform:none}.sp-flakes{display:none}}
 #gmsg{white-space:pre-line}
 #jml{max-height:240px;overflow:auto;background:#0f2c45;border:2px solid #2a5d80;border-radius:10px;padding:6px}
 #jml label.ck{display:flex;gap:10px;align-items:center;margin:0;padding:8px;color:var(--ice);font-size:1rem}
@@ -409,8 +442,8 @@ textarea{width:100%;min-height:200px;padding:10px 12px;border-radius:10px;border
 </style>
 
 <div class="pg" id="landing"><div>
- <h1>Lempar Salju</h1>
- <p class="m">Game kuis kelas</p>
+ <div class="brand"><div><h1>Game Lempar Salju</h1>
+ <p class="m">Game kuis kelas</p></div><div class="by"><span>dibuat oleh :</span><span class="lg"><img src="gambar/khafatech.jpg" alt="KhafaTech" onerror="this.parentNode.replaceWith(document.createTextNode('KhafaTech'))"></span></div></div>
  <div class="card" id="cs"><h2>Masuk sebagai siswa</h2>
   <label for="jk">Kode game</label><input id="jk" inputmode="numeric" maxlength="6" autocomplete="off">
   <div id="jnw"><label for="jn">Nama</label><input id="jn" maxlength="20" autocomplete="off"></div><div id="jsw" class="hide"><label for="jsel">Pilih namamu</label><select id="jsel"></select></div><div id="jgw" class="hide"><label for="jgn">Nama kelompok</label><input id="jgn" maxlength="24" autocomplete="off"><label>Pilih semua anggota kelompok</label><div id="jml"></div></div>
@@ -422,7 +455,7 @@ textarea{width:100%;min-height:200px;padding:10px 12px;border-radius:10px;border
 </div></div>
 
 <div class="pg wide hide" id="guru"><div>
- <h1>Panel guru</h1>
+ <div class="brand"><h1>Panel guru</h1><div class="by"><span>dibuat oleh :</span><span class="lg"><img src="gambar/khafatech.jpg" alt="KhafaTech" onerror="this.parentNode.replaceWith(document.createTextNode('KhafaTech'))"></span></div></div>
  <div class="card" id="g0"><label for="gpin">PIN guru</label><input id="gpin" type="password" autocomplete="off"><button class="btn" id="gok">Masuk</button><p class="err" id="gerr0"></p></div>
  <div class="card hide" id="g1">
   <div id="gks_w" class="hide"><label for="gks">Kelas</label><select id="gks"></select></div><div id="gk_w"><label for="gk">Nama kelas</label><input id="gk" maxlength="20" placeholder="contoh: 7A" autocomplete="off"></div>
@@ -1024,6 +1057,36 @@ function sndTick(){
  if(seenB.size>400)seenB.clear();
  for(const f of F)if(f.s==='\u2744'&&!seenF.has(f)){seenF.add(f);if(Math.hypot(f.x-me.x,f.y-me.y)<400)sndSplat()}
 }
+
+/* ===== layar sambutan (animasi Welcome to KhafaTech) ===== */
+(function(){
+ const sp=$('splash');if(!sp)return;
+ let saved=null;try{saved=localStorage.getItem('lemparSalju.main')}catch(e){}
+ if(saved){sp.remove();return}   // siswa yang kembali langsung masuk ke permainannya
+ const fl=sp.querySelector('.sp-flakes');
+ for(let i=0;i<26;i++){const s=document.createElement('i'),z=3+Math.random()*5;s.style.cssText='left:'+(Math.random()*100)+'%;width:'+z+'px;height:'+z+'px;animation-duration:'+(4+Math.random()*5)+'s;animation-delay:'+(-Math.random()*8)+'s';fl.appendChild(s)}
+ let done=false;const out=()=>{if(done)return;done=true;sp.classList.add('out');setTimeout(()=>sp.remove(),700)};
+ sp.addEventListener('pointerdown',out);addEventListener('keydown',out,{once:true});
+ setTimeout(out,4800);
+})();
+
+/* ===== musik latar: audio/backsound.mp3 (diputar berulang, mulai setelah layar disentuh) ===== */
+const MUS={on:true,el:null,bad:false,vol:.22};
+try{MUS.on=localStorage.getItem('lempar.musik')!=='0'}catch(e){}
+function musEl(){
+ if(!MUS.el){const a=new Audio('audio/backsound.mp3');a.loop=true;a.preload='none';a.volume=MUS.vol;a.addEventListener('error',()=>{MUS.bad=true;const b=$('mus');if(b)b.style.display='none'});MUS.el=a}
+ return MUS.el;
+}
+function musPlay(){if(!MUS.on||MUS.bad)return;try{const p=musEl().play();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
+function musBtn(){const b=$('mus');b.textContent=MUS.on?'\u{1F3B5}':'\u{1F507}';b.classList.toggle('off',!MUS.on);b.setAttribute('aria-pressed',MUS.on?'true':'false');b.title=MUS.on?'Matikan musik':'Nyalakan musik'}
+musBtn();
+$('mus').onclick=()=>{
+ MUS.on=!MUS.on;try{localStorage.setItem('lempar.musik',MUS.on?'1':'0')}catch(e){}
+ if(MUS.on)musPlay();else if(MUS.el)MUS.el.pause();
+ musBtn();
+};
+['pointerdown','keydown','touchstart'].forEach(ev=>addEventListener(ev,musPlay,{passive:true}));
+document.addEventListener('visibilitychange',()=>{if(!MUS.el)return;if(document.hidden)MUS.el.pause();else musPlay()});
 
 /* ===== simpan kondisi terakhir saat halaman ditutup atau disembunyikan ===== */
 addEventListener('pagehide',()=>{try{if(run&&pref)sendState()}catch(e){}});
