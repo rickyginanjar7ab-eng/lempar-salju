@@ -329,7 +329,7 @@ function drawObj(o){
 function draw(){
  ctx.fillStyle='#eef7fb';ctx.fillRect(0,0,W,H);
  ctx.strokeStyle='#d3e7f2';ctx.lineWidth=2;
- for(let i=0;i<230;i++){const x=(i*131)%W,y=(i*53)%H;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+10,y-4,x+22,y);ctx.stroke()}
+ ctx.beginPath();for(let i=0;i<230;i++){const x=(i*131)%W,y=(i*53)%H;if(x<cam.x-30||x>cam.x+VW/cam.z+30||y<cam.y-30||y>cam.y+VH/cam.z+30)continue;ctx.moveTo(x,y);ctx.quadraticCurveTo(x+10,y-4,x+22,y)}ctx.stroke();
  fence();
  const it=[];
  for(const o of OB)it.push({y:o.w?o.y+o.h:o.t==='t'?o.y+12:o.t==='i'?o.y+o.r*.9:o.y+o.r*.5,f:()=>drawObj(o)});
@@ -362,13 +362,31 @@ function finish(){
 }
 
 function pt(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*VW/r.width,y:(e.clientY-r.top)*VH/r.height}}
+// Sentuhan di sisi kiri: geser = bergerak (joystick), ketuk = melempar ke titik yang diketuk.
+// Sentuhan di sisi kanan, klik mouse, dan jari kedua selalu melempar.
+const cssScale=()=>cv.getBoundingClientRect().width/VW||1;
 cv.addEventListener('pointerdown',e=>{
  if(!run)return;const p=pt(e);
- if(e.pointerType==='touch'&&p.x<VW*.4){joy={id:e.pointerId,x0:p.x,y0:p.y,cx:p.x,cy:p.y};cv.setPointerCapture(e.pointerId);return}
+ if(e.pointerType==='touch'&&p.x<VW*.4&&!joy){
+  joy={id:e.pointerId,x0:p.x,y0:p.y,cx:p.x,cy:p.y,t0:performance.now(),moved:false};
+  try{cv.setPointerCapture(e.pointerId)}catch(err){}
+  return;
+ }
  throwBall(me,p.x,p.y);
 });
-cv.addEventListener('pointermove',e=>{if(joy&&joy.id===e.pointerId){const p=pt(e);joy.cx=p.x;joy.cy=p.y}});
-const rel=e=>{if(joy&&joy.id===e.pointerId)joy=null};
+cv.addEventListener('pointermove',e=>{
+ if(joy&&joy.id===e.pointerId){
+  const p=pt(e);joy.cx=p.x;joy.cy=p.y;
+  if(Math.hypot(p.x-joy.x0,p.y-joy.y0)*cssScale()>10)joy.moved=true;   // geser lebih dari 10 px = bergerak
+ }
+});
+const rel=e=>{
+ if(joy&&joy.id===e.pointerId){
+  const j=joy,tap=e.type==='pointerup'&&!j.moved&&performance.now()-j.t0<500;
+  joy=null;
+  if(tap&&run)throwBall(me,j.x0,j.y0);
+ }
+};
 cv.addEventListener('pointerup',rel);cv.addEventListener('pointercancel',rel);
 addEventListener('keydown',e=>{
  if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
@@ -450,7 +468,7 @@ textarea{width:100%;min-height:200px;padding:10px 12px;border-radius:10px;border
   <button class="btn" id="jb">Masuk</button>
   <p class="err" id="je"></p>
  </div>
- <div class="card hide" id="cw"><h2>Berhasil masuk</h2><p class="m" id="jw"></p><button class="btn alt" id="jout" type="button">Keluar dari tampilan ini</button></div>
+ <div class="card hide" id="cw"><h2>Berhasil masuk</h2><p class="m" id="jw"></p><p class="m"><b>Cara main:</b> di HP, geser jari di sisi kiri layar untuk bergerak dan ketuk di mana saja untuk melempar salju. Di komputer, pakai WASD atau panah dan klik untuk melempar.</p><button class="btn alt" id="jout" type="button">Keluar dari tampilan ini</button></div>
  <div class="card"><h2>Guru</h2><p class="m">Buat game baru dan bagikan kode ke siswa.</p><button class="btn alt" id="gb">Buat game baru</button></div>
 </div></div>
 
@@ -645,7 +663,8 @@ function onP(s){
  const v=s.val(),id=s.key;if(!v||id===myId)return;
  let p=remote[id];
  if(!p){p=mk(v.n,v.c||0,false);p.id=id;p.x=v.x||0;p.y=v.y||0;remote[id]=p;P.push(p)}
- p.gx=v.x||0;p.gy=v.y||0;p.name=v.n;p.hp=v.h;p.snow=v.s;p.score=v.p;p.dead=v.d||0;p.inv=v.i?1:0;
+ if(p.gx!==undefined&&Math.hypot((v.x||0)-p.gx,(v.y||0)-p.gy)>200){p.x=v.x||0;p.y=v.y||0}   // lompat jauh (muncul lagi): langsung pindah
+ p.gx=v.x||0;p.gy=v.y||0;p.gvx=v.vx||0;p.gvy=v.vy||0;p.gat=performance.now();p.name=v.n;p.hp=v.h;p.snow=v.s;p.score=v.p;p.dead=v.d||0;p.inv=v.i?1:0;
 }
 
 function sendState(){
@@ -674,7 +693,11 @@ function update(dt){
  if(me.dead>0){me.dead-=dt;if(me.dead<=0){me.hp=100;me.inv=2;Object.assign(me,spot());$('msg').textContent='Kamu hidup lagi! Kebal 2 detik.'}}
  else if(me.stun<=0){mv(me,dx/m*(dx||dy?1:0)*210*dt,dy/m*(dx||dy?1:0)*210*dt)}
  me.x=Math.max(R,Math.min(W-R,me.x));me.y=Math.max(R,Math.min(H-R,me.y));
- for(const p of P)if(p!==me){const k=Math.min(1,dt*12);p.x+=(p.gx-p.x)*k;p.y+=(p.gy-p.y)*k}
+ for(const p of P)if(p!==me){
+  const ex=Math.min(.3,(performance.now()-(p.gat||0))/1000);   // prediksi maksimal 0,3 detik ke depan
+  const tx=p.gx+(p.gvx||0)*ex,ty=p.gy+(p.gvy||0)*ex,k=1-Math.exp(-dt*14);
+  p.x+=(tx-p.x)*k;p.y+=(ty-p.y)*k;
+ }
  for(const b of B){
   b.x+=b.vx*dt;b.y+=b.vy*dt;b.l-=dt;
   if(hitOb(b.x,b.y,5)){b.l=0;F.push({x:b.x,y:b.y,s:'\u2744',c:'#d6eefa',l:.4});continue}
@@ -692,7 +715,7 @@ function update(dt){
  B=B.filter(b=>b.l>0);
  for(const f of F){f.l-=dt;f.y-=30*dt}
  F=F.filter(f=>f.l>0);
- sync+=dt;if(sync>.16){sync=0;sendState()}
+ sync+=dt;if(sync>.125){sync=0;sendState()}
 }
 
 function answer(i,btn){
@@ -902,22 +925,25 @@ const IMG={},PARTS={};
 ['karakter-orange','karakter-green','karakter-purple','karakter-yellow','karakter-pink','karakter-cyan','igloo','pohon-1','pohon-2','gundukan-1','gundukan-2','balok-es','bola-salju','pagar-tiang','pagar-palang','percikan','boneka-salju','bangku'].forEach(n=>{
  const i=new Image();i.onload=()=>{IMG[n]=i};i.src='gambar/'+n+'.png';
 });
-ctx.imageSmoothingQuality='high';
+ctx.imageSmoothingQuality='medium';
 const CNAME=['orange','green','purple','yellow','pink','cyan'];
-function sprite(im,cx,by,h){const w=im.width*h/im.height;ctx.drawImage(im,cx-w/2,by-h,w,h)}
+// gambar diperkecil sekali saja lalu disimpan, supaya tiap frame tidak perlu menyusutkan gambar besar
+const SC=new Map();
+function scaledCanvas(im,w,h){const k=im.src+'|'+w+'x'+h;let c=SC.get(k);if(!c){c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(im,0,0,w,h);SC.set(k,c)}return c}
+function sprite(im,cx,by,h){const w=im.width*h/im.height;ctx.drawImage(scaledCanvas(im,Math.max(1,Math.round(w*1.5)),Math.max(1,Math.round(h*1.5))),cx-w/2,by-h,w,h)}
 
 /* --- karakter dipecah: badan, 2 tangan, 2 kaki; mata digambar terpisah --- */
 function makeParts(im){
  try{
-  const W=im.width,H=im.height,Z=v=>Math.round(v);
+  const S=128/im.height,W=Math.round(im.width*S),H=128,Z=v=>Math.round(v);   // karakter dikecilkan sekali (tinggi 128)
   const mk=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;return c};
-  const full=mk(),fx=full.getContext('2d');fx.drawImage(im,0,0);
+  const full=mk(),fx=full.getContext('2d');fx.imageSmoothingQuality='high';fx.drawImage(im,0,0,W,H);
   const RC=(x0,y0,x1,y1)=>[Z(x0*W),Z(y0*H),Z(x1*W),Z(y1*H)];
   const aL=RC(0,.41,.105,.72),aR=RC(.895,.41,1,.72),fL=RC(.17,.905,.43,1),fR=RC(.57,.905,.83,1);
   // potongan sedikit tumpang tindih (2 px) supaya tidak ada garis sambungan
   const cut=(r,l,t,rr,b)=>{const x0=Math.max(0,r[0]-l),y0=Math.max(0,r[1]-t),x1=Math.min(W,r[2]+rr),y1=Math.min(H,r[3]+b);const c=mk(),g=c.getContext('2d');g.drawImage(full,x0,y0,x1-x0,y1-y0,x0,y0,x1-x0,y1-y0);return c};
   const pt={W,H,armL:cut(aL,0,2,2,2),armR:cut(aR,2,2,0,2),footL:cut(fL,2,2,2,0),footR:cut(fR,2,2,2,0)};
-  const body=mk(),bx=body.getContext('2d');bx.drawImage(im,0,0);
+  const body=mk(),bx=body.getContext('2d');bx.drawImage(full,0,0);
   bx.globalCompositeOperation='destination-out';
   for(const r of [aL,aR,fL,fR])bx.fillRect(r[0],r[1],r[2]-r[0],r[3]-r[1]);
   bx.globalCompositeOperation='source-over';
@@ -927,7 +953,7 @@ function makeParts(im){
   for(let k=0;k<st.length;k+=4){const s=st[k]+st[k+1]+st[k+2];if(st[k+3]>200&&s<bs){bs=s;bi=k}}
   const oc='rgb('+st[bi]+','+st[bi+1]+','+st[bi+2]+')';
   // garis tepi badan di sisi yang terbuka saat tangan terayun
-  bx.strokeStyle=oc;bx.lineWidth=Math.max(2,.011*W);bx.lineCap='round';bx.beginPath();
+  bx.strokeStyle=oc;bx.lineWidth=Math.max(1.2,.011*W);bx.lineCap='round';bx.beginPath();
   bx.moveTo(aL[2]+.5,Z(.45*H));bx.lineTo(aL[2]+.5,Z(.70*H));bx.moveTo(aR[0]-.5,Z(.45*H));bx.lineTo(aR[0]-.5,Z(.70*H));bx.stroke();
   // hapus mata dari badan (mata digambar terpisah agar bisa bergerak dan berkedip)
   for(const ex of [.355,.645]){bx.fillStyle=px(ex,.225);bx.beginPath();bx.ellipse(ex*W,.31*H,.052*W,.062*H,0,0,7);bx.fill()}
@@ -970,6 +996,7 @@ function hiddenZone(p){
 let ghostP=null;
 const _drawP=drawP,_drawObj=drawObj,_draw=draw;
 drawP=function(p){
+ if(p!==me&&!inView(p.x,p.y,120))return;
  if(hiddenZone(p)){if(p===me)ghostP=p;return}
  const c=partsFor(p);
  if(!c)return _drawP(p);
@@ -996,6 +1023,7 @@ mv=function(p,dx,dy){let ok=false;const nx=p.x+dx;if(!hitOb(nx,p.y,R*.4)&&!inLak
 spot=function(){for(let i=0;i<300;i++){const x=rnd(80,W-80),y=rnd(80,H-80);if(!hitOb(x,y,R+10)&&!inLake(x,y,R+14))return{x,y}}return{x:W/2,y:80}};
 function lakePath(sc){ctx.beginPath();for(let k=0;k<=96;k++){const th=k/96*Math.PI*2,s=lakeS(th)*sc,x=LAKE.x+LAKE.a*s*Math.cos(th),y=LAKE.y+LAKE.b*s*Math.sin(th);k?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.closePath()}
 function drawLake(){
+ {const vx1=cam.x+VW/cam.z,vy1=cam.y+VH/cam.z;if(vx1<LAKE.x-LAKE.a*1.2||cam.x>LAKE.x+LAKE.a*1.2||vy1<LAKE.y-LAKE.b*1.2||cam.y>LAKE.y+LAKE.b*1.2)return}
  lakePath(1.1);ctx.fillStyle='#fbfdff';ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#9fc4de';ctx.stroke();
  const g=ctx.createRadialGradient(LAKE.x-60,LAKE.y-40,20,LAKE.x,LAKE.y,LAKE.a);g.addColorStop(0,'#e3f5ff');g.addColorStop(.7,'#a8d8f3');g.addColorStop(1,'#7fbfe8');
  lakePath(1);ctx.fillStyle=g;ctx.fill();ctx.lineWidth=4;ctx.strokeStyle='#5f93bd';ctx.stroke();
@@ -1088,6 +1116,21 @@ $('mus').onclick=()=>{
 ['pointerdown','keydown','touchstart'].forEach(ev=>addEventListener(ev,musPlay,{passive:true}));
 document.addEventListener('visibilitychange',()=>{if(!MUS.el)return;if(document.hidden)MUS.el.pause();else musPlay()});
 
+/* ===== kirim kondisi: hanya saat berubah (atau tiap 3 detik), beserta kecepatan untuk prediksi gerak ===== */
+function trackV(){
+ const t=performance.now();
+ if(me._pt){const d=(t-me._pt)/1000;if(d>0&&d<.2){me.fvx=(me.x-me._px)/d;me.fvy=(me.y-me._py)/d}else{me.fvx=0;me.fvy=0}}
+ me._px=me.x;me._py=me.y;me._pt=t;
+}
+let lastSent='',lastSentAt=0;
+sendState=function(){
+ const cl=v=>Math.round(Math.max(-260,Math.min(260,v||0)));
+ const o={x:Math.round(me.x),y:Math.round(me.y),h:me.hp,s:me.snow,p:me.score,d:me.dead>0?Math.ceil(me.dead):0,i:me.inv>0?1:0,kl:me.kl,md:me.md,bn:me.bn,sl:me.sl,vx:cl(me.fvx),vy:cl(me.fvy)};
+ const key=JSON.stringify(o),now0=performance.now();
+ if(key===lastSent&&now0-lastSentAt<3000)return;
+ lastSent=key;lastSentAt=now0;pref.update(o);
+};
+
 /* ===== simpan kondisi terakhir saat halaman ditutup atau disembunyikan ===== */
 addEventListener('pagehide',()=>{try{if(run&&pref)sendState()}catch(e){}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&run&&pref){try{sendState()}catch(e){}}});
@@ -1095,6 +1138,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&run&&pref)
 
 /* --- kamera: di layar kecil (HP) tampilan diperbesar dan mengikuti pemain --- */
 const cam={x:0,y:0,z:1,init:false};
+const inView=(x,y,m)=>x>cam.x-m&&x<cam.x+VW/cam.z+m&&y>cam.y-m&&y<cam.y+VH/cam.z+m;
 function camUpdate(){
  const cssW=cv.clientWidth||VW;
  const z=Math.max(1,Math.min(2.2,643/cssW));
@@ -1113,17 +1157,21 @@ fence=function(){
  drawLake();
  const pt=IMG['pagar-tiang'],pl=IMG['pagar-palang'];
  if(!pt||!pl)return _fence();
- const rh=14,tw=rh*pl.width/pl.height;
- const rail=(x0,y0,len)=>{for(let x=0;x<len;x+=tw)ctx.drawImage(pl,x0+x,y0,tw,rh)};
- rail(0,8,W);rail(0,H-rh-6,W);
- for(const x of [8,W-8]){ctx.save();ctx.translate(x,0);ctx.rotate(Math.PI/2);for(let y=0;y<H;y+=tw)ctx.drawImage(pl,y,-rh/2,tw,rh);ctx.restore()}
- for(let x=0;x<=W;x+=75){sprite(pt,x,30,38);sprite(pt,x,H+4,38)}
- for(let y=75;y<H-30;y+=75){sprite(pt,8,y+14,38);sprite(pt,W-8,y+14,38)}
+ const rh=14,tw=Math.round(rh*pl.width/pl.height),tile=scaledCanvas(pl,tw*2,rh*2);
+ const vx0=cam.x-100,vx1=cam.x+VW/cam.z+100,vy0=cam.y-100,vy1=cam.y+VH/cam.z+100;
+ const hx0=Math.max(0,Math.floor(vx0/tw)*tw),hx1=Math.min(W,vx1),vy00=Math.max(0,Math.floor(vy0/tw)*tw),vy11=Math.min(H,vy1);
+ if(vy0<40)for(let x=hx0;x<hx1;x+=tw)ctx.drawImage(tile,x,8,tw,rh);
+ if(vy1>H-40)for(let x=hx0;x<hx1;x+=tw)ctx.drawImage(tile,x,H-rh-6,tw,rh);
+ for(const [x,show] of [[8,vx0<40],[W-8,vx1>W-40]]){if(!show)continue;ctx.save();ctx.translate(x,0);ctx.rotate(Math.PI/2);for(let y=vy00;y<vy11;y+=tw)ctx.drawImage(tile,y,-rh/2,tw,rh);ctx.restore()}
+ const px0=Math.max(0,Math.ceil(vx0/75)*75);
+ for(let x=px0;x<=Math.min(W,vx1);x+=75){if(vy0<60)sprite(pt,x,30,38);if(vy1>H-60)sprite(pt,x,H+4,38)}
+ const py0=Math.max(75,Math.ceil(vy0/75)*75);
+ for(let y=py0;y<Math.min(H-30,vy1);y+=75){if(vx0<40)sprite(pt,8,y+14,38);if(vx1>W-40)sprite(pt,W-8,y+14,38)}
 };
 
 /* --- gambar utama: kamera, bola salju, percikan, salju turun, joystick --- */
 draw=function(){
- ghostP=null;camUpdate();
+ ghostP=null;camUpdate();trackV();
  const jy=joy;joy=null;
  ctx.save();ctx.scale(cam.z,cam.z);ctx.translate(-cam.x,-cam.y);
  _draw();
@@ -1153,6 +1201,7 @@ draw=function(){
 };
 
 drawObj=function(o){
+ if(!inView(o.w?o.x+o.w/2:o.x,o.w?o.y+o.h/2:o.y,260))return;
  let im=null;
  if(o.t==='b'){im=IMG['bangku'];if(im){sprite(im,o.x+o.w/2,o.y+o.h+8,o.w*1.35*im.height/im.width);return}ctx.fillStyle='#8a5a3a';ctx.fillRect(o.x,o.y,o.w,o.h);return}
  if(o.t==='s'){im=IMG['boneka-salju'];if(im){sprite(im,o.x,o.y+22,110*im.height/im.width);return}ctx.lineWidth=3;ctx.strokeStyle=OLN;ell(o.x,o.y,o.r,o.r,'#fff',1);return}
