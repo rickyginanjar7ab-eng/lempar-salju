@@ -53,6 +53,7 @@ pre{background:#0f2c45;border-radius:10px;padding:10px;text-align:left;font-size
  <p class="sp-h">Ketuk untuk melanjutkan</p>
 </div></div>
 <button id="mus" type="button" aria-label="Musik latar">🎵</button>
+<div id="ver" aria-hidden="true"></div><pre id="dbg" hidden></pre>
 <div id="app">
  <div id="stage">
   <canvas id="c" width="900" height="600"></canvas>
@@ -420,6 +421,8 @@ textarea{width:100%;min-height:200px;padding:10px 12px;border-radius:10px;border
 .by img{height:62px;width:auto;mix-blend-mode:multiply}
 #mus{position:fixed;right:12px;bottom:12px;z-index:200;width:42px;height:42px;border-radius:50%;border:0;background:rgba(18,52,79,.88);color:var(--ice);font-size:1.2rem;cursor:pointer;display:grid;place-items:center}
 #mus.off{opacity:.6}
+#ver{position:fixed;left:8px;bottom:6px;z-index:150;font-size:10px;color:rgba(190,215,232,.5);padding:6px;user-select:none}
+#dbg{position:fixed;left:6px;top:6px;z-index:250;margin:0;padding:6px 8px;background:rgba(0,0,0,.72);color:#9fffa8;font:11px/1.35 monospace;border-radius:8px;pointer-events:none;white-space:pre}
 #mus:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
 #splash{position:fixed;inset:0;z-index:300;background:radial-gradient(circle at 50% 35%,#1a4a6e,#0b2236 70%);display:flex;align-items:center;justify-content:center;text-align:center;transition:opacity .6s,visibility .6s;cursor:pointer;overflow:hidden;padding:16px}
 #splash.out{opacity:0;visibility:hidden}
@@ -929,7 +932,7 @@ ctx.imageSmoothingQuality='medium';
 const CNAME=['orange','green','purple','yellow','pink','cyan'];
 // gambar diperkecil sekali saja lalu disimpan, supaya tiap frame tidak perlu menyusutkan gambar besar
 const SC=new Map();
-function scaledCanvas(im,w,h){const k=im.src+'|'+w+'x'+h;let c=SC.get(k);if(!c){c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(im,0,0,w,h);SC.set(k,c)}return c}
+function scaledCanvas(im,w,h){const m=im._sc||(im._sc=new Map()),k=w*4096+h;let c=m.get(k);if(!c){c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(im,0,0,w,h);m.set(k,c)}return c}
 function sprite(im,cx,by,h){const w=im.width*h/im.height;ctx.drawImage(scaledCanvas(im,Math.max(1,Math.round(w*1.25)),Math.max(1,Math.round(h*1.25))),cx-w/2,by-h,w,h)}
 
 /* --- karakter dipecah: badan, 2 tangan, 2 kaki; mata digambar terpisah --- */
@@ -972,18 +975,20 @@ function drawChar(pt,x,by,h,p,mv){
  dpart(pt.footR,-Math.max(0,-sw)*H*.035);
  ctx.drawImage(pt.body,0,0);
  const aa=mv?sw*.28:Math.sin(t0*2+ph)*.06;
- const arm=(c,ax,ay,a)=>{ctx.save();ctx.translate(ax,ay);ctx.rotate(a);ctx.translate(-ax,-ay);dpart(c);ctx.restore()};
- arm(pt.armL,.105*W,.43*H,-aa);arm(pt.armR,.895*W,.43*H,aa);
+ armDraw(pt.armL,.105*W,.43*H,-aa);armDraw(pt.armR,.895*W,.43*H,aa);
  const lx=(p.lx||0)*.035*W,ly=(p.ly||0)*.02*H,bl=((t0+ph)%4.2)<.13?.12:1;
  ctx.fillStyle='#2a1b14';
- for(const ex of [.355,.645]){ctx.beginPath();ctx.ellipse(ex*W+lx,.31*H+ly,.032*W,.0375*H*bl,0,0,7);ctx.fill()}
+ ctx.beginPath();ctx.ellipse(.355*W+lx,.31*H+ly,.032*W,.0375*H*bl,0,0,7);ctx.fill();
+ ctx.beginPath();ctx.ellipse(.645*W+lx,.31*H+ly,.032*W,.0375*H*bl,0,0,7);ctx.fill();
  ctx.restore();
 }
+function armDraw(c,ax,ay,a){ctx.save();ctx.translate(ax,ay);ctx.rotate(a);ctx.translate(-ax,-ay);dpart(c);ctx.restore()}
+const PF={im:null,pt:null};
 function partsFor(p){
- const n='karakter-'+CNAME[COLORS.indexOf(p.col)],im=IMG[n];
+ const n=p.cn||(p.cn='karakter-'+CNAME[COLORS.indexOf(p.col)]),im=IMG[n];
  if(!im)return null;
  if(PARTS[n]===undefined)PARTS[n]=makeParts(im);
- return {im,pt:PARTS[n]};
+ PF.im=im;PF.pt=PARTS[n];return PF;
 }
 
 /* --- tempat sembunyi: pemain di balik igloo atau di bawah tajuk pohon tidak terlihat sama sekali --- */
@@ -1081,7 +1086,7 @@ $('snd').onclick=()=>{SND.on=!SND.on;try{localStorage.setItem('lempar.suara',SND
 const _pop=pop;pop=function(x,y,s,c){_pop(x,y,s,c);if(s==='-20')sndHit();else if(/^KO!/.test(s))sndKill();else if(s==='+5')sndPing()};
 const _ans=answer;answer=function(i,btn){const ok0=run&&lock<=0,q=BANK[deck[qi]];_ans(i,btn);if(ok0&&q)(i===q[2]?sndOk:sndNo)()};
 const _smp=startMP;startMP=async function(){await _smp();sndStart()};
-const _fin=finish;finish=function(){_fin();sndEnd()};
+const _fin=finish;finish=function(){hudT=0;hudL=0;_fin();sndEnd()};
 const _fm=finishMP;finishMP=function(){const was=run;_fm();if(was)clearRun()};
 let sndDead=false;const seenB=new Set(),seenF=new WeakSet();
 function sndTick(){
@@ -1134,8 +1139,60 @@ sendState=function(){
  const o={x:Math.round(me.x),y:Math.round(me.y),h:me.hp,s:me.snow,p:me.score,d:me.dead>0?Math.ceil(me.dead):0,i:me.inv>0?1:0,kl:me.kl,md:me.md,bn:me.bn,sl:me.sl,vx:cl(me.fvx),vy:cl(me.fvy)};
  const key=JSON.stringify(o),now0=performance.now();
  if(key===lastSent&&now0-lastSentAt<3000)return;
- lastSent=key;lastSentAt=now0;pref.update(o);
+ lastSent=key;lastSentAt=now0;DBG.sent++;pref.update(o);
 };
+
+/* ===== penghalus tampilan: HUD tidak ditulis ulang tiap frame, teks digambar dari gambar tersimpan ===== */
+let hudT=0,hudL=0;const hudC={};
+hud=function(){
+ const now=performance.now();
+ if(now-hudT<150)return;hudT=now;
+ const s=Math.max(0,Math.ceil(t));
+ const set=(id,v)=>{if(hudC[id]!==v){hudC[id]=v;$(id).textContent=v}};
+ set('t',Math.floor(s/60)+':'+String(s%60).padStart(2,'0'));set('sn',me.snow);set('sc',me.score);set('hp',me.dead>0?'KO':me.hp);
+ if(now-hudL<500)return;hudL=now;
+ const html=[...P].sort((a,b)=>b.score-a.score).map((p,i)=>'<li class="'+(p===me?'me':'')+'"><span>'+(i+1)+'. '+esc(p.name)+'</span><span>'+p.score+'</span></li>').join('');
+ if(html!==hudC.lb){hudC.lb=html;$('lb').innerHTML=html}
+};
+const TC=new Map();let fontsOK=true;
+try{if(document.fonts&&document.fonts.ready){fontsOK=false;document.fonts.ready.then(()=>{fontsOK=true;TC.clear()})}}catch(e){}
+const _txt=txt;
+txt=function(s,x,y,c,sz){
+ if(!fontsOK)return _txt(s,x,y,c,sz);
+ const key=s+'|'+c+'|'+sz;let e=TC.get(key);
+ if(!e){
+  const k=2,g0=document.createElement('canvas').getContext('2d');
+  g0.font='700 '+sz+'px Fredoka,sans-serif';
+  const w=Math.ceil(g0.measureText(s).width)+10,hh=Math.ceil(sz*1.7),c2=document.createElement('canvas');
+  c2.width=w*k;c2.height=hh*k;const g=c2.getContext('2d');
+  g.scale(k,k);g.font='700 '+sz+'px Fredoka,sans-serif';g.textAlign='center';g.lineJoin='round';g.lineWidth=4;g.strokeStyle=OLN;g.strokeText(s,w/2,sz*1.25);g.fillStyle=c;g.fillText(s,w/2,sz*1.25);
+  e={c:c2,w,hh};if(TC.size>400)TC.clear();TC.set(key,e);
+ }
+ ctx.drawImage(e.c,x-e.w/2,y-sz*1.25,e.w,e.hh);
+};
+
+/* ===== panel pengukur: ketuk tulisan versi di pojok kiri bawah 5 kali (atau buka alamat dengan ?debug) ===== */
+const VERSION='v9';
+const DBG={on:false,fr:0,maxFt:0,lf:performance.now(),msgs:0,gapSum:0,gapN:0,gapMax:0,sent:0,conn:'?'};
+function frameStat(){const n=performance.now(),f=n-DBG.lf;DBG.fr++;if(f>DBG.maxFt)DBG.maxFt=f;DBG.lf=n}
+$('ver').textContent=VERSION;
+try{db.ref('.info/connected').on('value',s=>{DBG.conn=s.val()?'terhubung':'putus'})}catch(e){}
+const _onP=onP;
+onP=function(s){
+ const pl=remote[s.key],now=performance.now();
+ if(pl){if(pl.lastAt){const g=now-pl.lastAt;DBG.gapSum+=g;DBG.gapN++;if(g>DBG.gapMax)DBG.gapMax=g}pl.lastAt=now}
+ DBG.msgs++;_onP(s);
+};
+let vtaps=[];
+$('ver').onclick=()=>{const n=performance.now();vtaps=vtaps.filter(x=>n-x<3000);vtaps.push(n);if(vtaps.length>=5){vtaps=[];DBG.on=!DBG.on;$('dbg').hidden=!DBG.on}};
+if(/[?&]debug/.test(location.search)){DBG.on=true;$('dbg').hidden=false}
+setInterval(()=>{
+ if(DBG.on){
+  const avg=DBG.gapN?Math.round(DBG.gapSum/DBG.gapN):0;
+  $('dbg').textContent=VERSION+'\nFPS '+DBG.fr+' | frame terlama '+Math.round(DBG.maxFt)+' ms\nPesan masuk/dtk '+DBG.msgs+' | jeda rata-rata '+avg+' ms, terlama '+Math.round(DBG.gapMax)+' ms\nKirim/dtk '+DBG.sent+' | Firebase '+DBG.conn+'\nLayar '+cssWidth()+' px, zoom '+cam.z.toFixed(2)+' | pemain '+(typeof P!=='undefined'&&P?P.length:0);
+ }
+ DBG.fr=0;DBG.maxFt=0;DBG.msgs=0;DBG.gapSum=0;DBG.gapN=0;DBG.gapMax=0;DBG.sent=0;
+},1000);
 
 /* ===== simpan kondisi terakhir saat halaman ditutup atau disembunyikan ===== */
 addEventListener('pagehide',()=>{try{if(run&&pref)sendState()}catch(e){}});
@@ -1143,10 +1200,13 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&run&&pref)
 
 
 /* --- kamera: di layar kecil (HP) tampilan diperbesar dan mengikuti pemain --- */
+let CSSW=0,CSST=0;
+function cssWidth(){const n=performance.now();if(n-CSST>1000||!CSSW){CSSW=cv.clientWidth;CSST=n}return CSSW||VW}
+addEventListener('resize',()=>{CSST=0});
 const cam={x:0,y:0,z:1,init:false};
 const inView=(x,y,m)=>x>cam.x-m&&x<cam.x+VW/cam.z+m&&y>cam.y-m&&y<cam.y+VH/cam.z+m;
 function camUpdate(){
- const cssW=cv.clientWidth||VW;
+ const cssW=cssWidth();
  const z=Math.max(1,Math.min(2.2,643/cssW));
  cam.z=z;
  const vw=VW/z,vh=VH/z;
@@ -1177,7 +1237,7 @@ fence=function(){
 
 /* --- gambar utama: kamera, bola salju, percikan, salju turun, joystick --- */
 draw=function(){
- ghostP=null;camUpdate();trackV();
+ ghostP=null;camUpdate();trackV();frameStat();
  const jy=joy;joy=null;
  ctx.save();ctx.scale(cam.z,cam.z);ctx.translate(-cam.x,-cam.y);
  _draw();
