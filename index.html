@@ -421,6 +421,7 @@ textarea{width:100%;min-height:200px;padding:10px 12px;border-radius:10px;border
 .by img{height:62px;width:auto;mix-blend-mode:multiply}
 #mus{position:fixed;right:12px;bottom:12px;z-index:200;width:42px;height:42px;border-radius:50%;border:0;background:rgba(18,52,79,.88);color:var(--ice);font-size:1.2rem;cursor:pointer;display:grid;place-items:center}
 #mus.off{opacity:.6}
+#stage.playing{border-radius:0}
 #ver{position:fixed;left:8px;bottom:6px;z-index:150;font-size:10px;color:rgba(190,215,232,.5);padding:6px;user-select:none}
 #dbg{position:fixed;left:6px;top:6px;z-index:250;margin:0;padding:6px 8px;background:rgba(0,0,0,.72);color:#9fffa8;font:11px/1.35 monospace;border-radius:8px;pointer-events:none;white-space:pre}
 #mus:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
@@ -1018,7 +1019,8 @@ drawP=function(p){
  ctx.globalAlpha=1;
  ctx.fillStyle=OLN;ctx.fillRect(p.x-21,p.y-46,42,8);
  ctx.fillStyle=p.hp>50?'#5fd68a':p.hp>25?'#ffd23f':'#ff5d6c';ctx.fillRect(p.x-19,p.y-44,38*p.hp/100,4);
- txt(p.name,p.x,p.y-50,p===me?'#ffd23f':'#fff',14);
+ if(p.snFor!==p.name){p.snFor=p.name;p.sn=p.name.length>14?p.name.slice(0,13)+'\u2026':p.name}
+ txt(p.sn,p.x,p.y-50,p===me?'#ffd23f':'#fff',14);
  txt('\u2744 '+p.snow,p.x,p.y+R+16,'#d6eefa',12);
 };
 /* ===== DANAU BEKU: pemain tidak bisa melintas, lemparan salju bisa melayang di atasnya ===== */
@@ -1085,7 +1087,7 @@ $('snd').textContent=SND.on?'\u{1F50A}':'\u{1F507}';
 $('snd').onclick=()=>{SND.on=!SND.on;try{localStorage.setItem('lempar.suara',SND.on?'1':'0')}catch(e){}$('snd').textContent=SND.on?'\u{1F50A}':'\u{1F507}';if(SND.on){au();sndPing()}};
 const _pop=pop;pop=function(x,y,s,c){_pop(x,y,s,c);if(s==='-20')sndHit();else if(/^KO!/.test(s))sndKill();else if(s==='+5')sndPing()};
 const _ans=answer;answer=function(i,btn){const ok0=run&&lock<=0,q=BANK[deck[qi]];_ans(i,btn);if(ok0&&q)(i===q[2]?sndOk:sndNo)()};
-const _smp=startMP;startMP=async function(){await _smp();sndStart()};
+const _smp=startMP;startMP=async function(){$('stage').classList.add('playing');await _smp();sndStart()};
 const _fin=finish;finish=function(){hudT=0;hudL=0;_fin();sndEnd()};
 const _fm=finishMP;finishMP=function(){const was=run;_fm();if(was)clearRun()};
 let sndDead=false;const seenB=new Set(),seenF=new WeakSet();
@@ -1172,7 +1174,7 @@ txt=function(s,x,y,c,sz){
 };
 
 /* ===== panel pengukur: ketuk tulisan versi di pojok kiri bawah 5 kali (atau buka alamat dengan ?debug) ===== */
-const VERSION='v9';
+const VERSION='v10';
 const DBG={on:false,fr:0,maxFt:0,lf:performance.now(),msgs:0,gapSum:0,gapN:0,gapMax:0,sent:0,conn:'?'};
 function frameStat(){const n=performance.now(),f=n-DBG.lf;DBG.fr++;if(f>DBG.maxFt)DBG.maxFt=f;DBG.lf=n}
 $('ver').textContent=VERSION;
@@ -1189,10 +1191,24 @@ if(/[?&]debug/.test(location.search)){DBG.on=true;$('dbg').hidden=false}
 setInterval(()=>{
  if(DBG.on){
   const avg=DBG.gapN?Math.round(DBG.gapSum/DBG.gapN):0;
-  $('dbg').textContent=VERSION+'\nFPS '+DBG.fr+' | frame terlama '+Math.round(DBG.maxFt)+' ms\nPesan masuk/dtk '+DBG.msgs+' | jeda rata-rata '+avg+' ms, terlama '+Math.round(DBG.gapMax)+' ms\nKirim/dtk '+DBG.sent+' | Firebase '+DBG.conn+'\nLayar '+cssWidth()+' px, zoom '+cam.z.toFixed(2)+' | pemain '+(typeof P!=='undefined'&&P?P.length:0);
+  $('dbg').textContent=VERSION+' | resolusi '+Math.round(RS*100)+'%\nFPS '+DBG.fr+' | frame terlama '+Math.round(DBG.maxFt)+' ms\nPesan masuk/dtk '+DBG.msgs+' | jeda rata-rata '+avg+' ms, terlama '+Math.round(DBG.gapMax)+' ms\nKirim/dtk '+DBG.sent+' | Firebase '+DBG.conn+'\nLayar '+cssWidth()+' px, zoom '+cam.z.toFixed(2)+' | pemain '+(typeof P!=='undefined'&&P?P.length:0);
  }
- DBG.fr=0;DBG.maxFt=0;DBG.msgs=0;DBG.gapSum=0;DBG.gapN=0;DBG.gapMax=0;DBG.sent=0;
+ adaptRes();DBG.fr=0;DBG.maxFt=0;DBG.msgs=0;DBG.gapSum=0;DBG.gapN=0;DBG.gapMax=0;DBG.sent=0;
 },1000);
+
+/* ===== resolusi kanvas otomatis: perangkat lambat menggambar dengan resolusi lebih kecil (FPS naik) ===== */
+let RS=1,lowN=0,hiN=0;
+try{const q=parseFloat(localStorage.getItem('lempar.res'));if(q>=.5&&q<=1)RS=q}catch(e){}
+function applyRes(){const w=Math.round(VW*RS),hh=Math.round(VH*RS);if(cv.width!==w||cv.height!==hh){cv.width=w;cv.height=hh;ctx.imageSmoothingQuality='medium'}}
+function adaptRes(){
+ if(typeof run==='undefined'||!run||document.hidden){lowN=hiN=0;return}
+ const fps=DBG.fr,ft=DBG.maxFt;
+ if(fps<40&&ft>45){lowN++;hiN=0}else if(fps>=57){hiN++;lowN=0}else{lowN=0;hiN=0}
+ let ch=false;
+ if(lowN>=3&&RS>.5){RS=Math.max(.5,Math.round((RS-.15)*100)/100);lowN=0;ch=true}
+ else if(hiN>=15&&RS<1){RS=Math.min(1,Math.round((RS+.1)*100)/100);hiN=0;ch=true}
+ if(ch){try{localStorage.setItem('lempar.res',String(RS))}catch(e){}}
+}
 
 /* ===== simpan kondisi terakhir saat halaman ditutup atau disembunyikan ===== */
 addEventListener('pagehide',()=>{try{if(run&&pref)sendState()}catch(e){}});
@@ -1237,6 +1253,7 @@ fence=function(){
 
 /* --- gambar utama: kamera, bola salju, percikan, salju turun, joystick --- */
 draw=function(){
+ applyRes();ctx.setTransform(RS,0,0,RS,0,0);
  ghostP=null;camUpdate();trackV();frameStat();
  const jy=joy;joy=null;
  ctx.save();ctx.scale(cam.z,cam.z);ctx.translate(-cam.x,-cam.y);
@@ -1262,7 +1279,7 @@ draw=function(){
  ctx.restore();joy=jy;drawMini();sndTick();
  // salju turun halus (koordinat layar)
  const tt=performance.now()/1000;ctx.fillStyle='rgba(150,195,225,.65)';
- for(let i=0;i<46;i++){const x=(((i*173+tt*(8+i%5*4)+Math.sin(tt+i)*10)%VW)+VW)%VW,y=(i*91+tt*(22+i%7*6))%VH;ctx.beginPath();ctx.arc(x,y,1+(i%3)*.7,0,7);ctx.fill()}
+ if(RS>.8){ctx.beginPath();for(let i=0;i<46;i++){const x=(((i*173+tt*(8+i%5*4)+Math.sin(tt+i)*10)%VW)+VW)%VW,y=(i*91+tt*(22+i%7*6))%VH,r=1+(i%3)*.7;ctx.moveTo(x+r,y);ctx.arc(x,y,r,0,7)}ctx.fill()}
  if(joy){const c=v=>Math.max(-40,Math.min(40,v));ctx.strokeStyle='rgba(22,34,45,.5)';ctx.lineWidth=3;ell(joy.x0,joy.y0,40,40,0,1);ell(joy.x0+c(joy.cx-joy.x0),joy.y0+c(joy.cy-joy.y0),16,16,'rgba(22,34,45,.45)')}
 };
 
