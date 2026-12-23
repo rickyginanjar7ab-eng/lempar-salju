@@ -495,7 +495,7 @@ details[open] summary{margin-bottom:8px}
   <div id="gks_w" class="hide"><label for="gks">Kelas</label><select id="gks"></select></div><div id="gk_w"><label for="gk">Nama kelas</label><input id="gk" maxlength="20" placeholder="contoh: 7A" autocomplete="off"></div>
   <label for="gd">Durasi game</label>
   <select id="gd"><option value="60">1 menit</option><option value="90" selected>1,5 menit</option><option value="180">3 menit</option><option value="300">5 menit</option><option value="600">10 menit</option><option value="900">15 menit</option><option value="1200">20 menit</option><option value="1800">30 menit</option></select>
-  <div id="gnbox" class="hide"><label for="gmode">Mode bermain</label><select id="gmode"><option value="individu">Perorangan</option><option value="kelompok">Kelompok (1 perangkat per kelompok)</option></select><label for="gsheet">Isi nilai ke sheet</label><select id="gsheet"><option value="">Jangan isi (hanya catat di Nilai Game)</option></select><label for="gkol">Kolom nilai</label><select id="gkol" disabled><option value="">—</option></select><p class="m" id="gsheetmsg"></p><label for="gsem">Semester</label><select id="gsem"><option>Semester 1</option><option>Semester 2</option></select><label for="ggu">Nama guru (opsional)</label><input id="ggu" maxlength="60" placeholder="boleh kosong (otomatis dari sheet)"></div>
+  <div id="gnbox" class="hide"><label for="gmode">Mode bermain</label><select id="gmode"><option value="individu">Perorangan</option><option value="kelompok">Kelompok (1 perangkat per kelompok)</option></select><label for="gsheet">Isi nilai ke sheet</label><select id="gsheet"><option value="">Jangan isi (hanya catat di Nilai Game)</option></select><label for="gkol">Kolom nilai</label><select id="gkol" disabled><option value="">—</option></select><p class="m" id="gsheetmsg"></p><label for="gsem">Semester</label><select id="gsem"><option>Semester 1</option><option>Semester 2</option></select><label for="ggu">Guru</label><select id="ggu"><option value="">—</option></select><input id="gguo" class="hide" maxlength="60" placeholder="ketik nama guru" autocomplete="off"><label for="gmp">Mata pelajaran</label><select id="gmp"><option value="">—</option></select><input id="gmpo" class="hide" maxlength="40" placeholder="ketik mata pelajaran" autocomplete="off"><p class="m" id="gguhint"></p></div>
   <div id="gaibox" class="hide"><label for="gt">Topik soal untuk AI</label><input id="gt" maxlength="120" placeholder="contoh: Suhu dan kalor"><label for="gj">Jumlah soal</label><select id="gj"><option>5</option><option selected>10</option><option>15</option><option>20</option><option>25</option><option>30</option></select><button class="btn alt" id="gai">Buat soal dengan AI</button><p class="m" id="gaim"></p></div>
   <div id="gbank" class="hide"><label for="gbs">Bank soal tersimpan</label><div class="row2"><select id="gbs"></select><button class="btn alt" id="gbload" type="button">Pakai</button><button class="btn alt" id="gbdel" type="button">Hapus</button></div><p class="m" id="gbmsg"></p></div>
   <h2 style="margin-top:14px">Soal (<span id="gqn">0</span>)</h2>
@@ -536,7 +536,7 @@ const now=()=>Date.now()+OFF;
 const DEFQ=BANK.map(q=>q);
 let ref,pref,bref,code,myId,myC=0,started=false,sync=0,DS=90,T0=0,remote={},joinT=0;
 let tmap={},gst='',gm=0,ended=false,gkelas='',gdur=90,rows=[];
-let PIN='',ROS={},SES=null,SESK='',gtopik='',gKol='',gSem='',gGuru='',gSheet='';
+let PIN='',ROS={},SES=null,SESK='',gtopik='',gKol='',gSem='',gGuru='',gSheet='',gMapel='';
 $('start').classList.add('hide');
 $('again').onclick=()=>{location.href=location.pathname};
 const qp=new URLSearchParams(location.search).get('kode');
@@ -784,7 +784,7 @@ $('gok').onclick=async()=>{
   const ks=Object.keys(ROS).sort();
   if(!ks.length)throw new Error('Daftar siswa kosong. Cek pengaturan sheet di Apps Script.');
   $('gks').innerHTML=ks.map(k=>'<option value="'+esc(k)+'">'+esc(k)+' ('+ROS[k].length+' siswa)</option>').join('');
-  $('gks_w').classList.remove('hide');$('gk_w').classList.add('hide');$('gaibox').classList.remove('hide');$('gnbox').classList.remove('hide');BANKON=true;$('gbank').classList.remove('hide');renderQ();loadSheets();loadBank().catch(e=>{$('gbmsg').textContent='Bank soal belum aktif: '+e.message});
+  $('gks_w').classList.remove('hide');$('gk_w').classList.add('hide');$('gaibox').classList.remove('hide');$('gnbox').classList.remove('hide');BANKON=true;$('gbank').classList.remove('hide');renderQ();loadSheets();loadJadwal();loadBank().catch(e=>{$('gbmsg').textContent='Bank soal belum aktif: '+e.message});
   $('g0').classList.add('hide');$('g1').classList.remove('hide');
  }catch(e){$('gerr0').textContent=e.message}
  $('gok').disabled=false;
@@ -820,7 +820,7 @@ $('gtosetting').onclick=()=>{$('g1').classList.add('hide');$('g0').classList.rem
 let SHEETS=[];
 const STATIC_SHEETS=[{nama:'NilaiPengetahuan',kolom:['UH 1','UH 2','UH 3','UH 4','UH 5','PTS','ASAS','ASAT']},{nama:'NilaiKeterampilan',kolom:['Nilai 1','Nilai 2','Nilai 3','Nilai 4','Nilai 5','Nilai 6','Nilai 7','Nilai 8']}];
 function prefGet(){try{return JSON.parse(localStorage.getItem('lempar.pref')||'{}')}catch(e){return {}}}
-function savePref(){try{localStorage.setItem('lempar.pref',JSON.stringify({sheet:$('gsheet').value,kolom:$('gkol').value,sem:$('gsem').value,guru:$('ggu').value}))}catch(e){}}
+function savePref(){try{localStorage.setItem('lempar.pref',JSON.stringify({sheet:$('gsheet').value,kolom:$('gkol').value,sem:$('gsem').value,guru:valGuru(),mapel:valMapel()}))}catch(e){}}
 function fillKolom(){
  const s=SHEETS.find(x=>x.nama===$('gsheet').value);
  $('gkol').innerHTML=s?s.kolom.map(k=>'<option value="'+esc(k)+'">'+esc(k)+'</option>').join(''):'<option value="">\u2014</option>';
@@ -833,9 +833,44 @@ function fillSheets(list){
  fillKolom();
  if(pf.kolom&&[...$('gkol').options].some(o=>o.value===pf.kolom))$('gkol').value=pf.kolom;
  if(pf.sem&&[...$('gsem').options].some(o=>o.value===pf.sem))$('gsem').value=pf.sem;
- if(pf.guru)$('ggu').value=pf.guru;
 }
 $('gsheet').onchange=fillKolom;
+
+/* ===== pilihan guru dan mata pelajaran (dari sheet Jadwal) ===== */
+let JADWAL=[];
+const uniq=a=>[...new Set(a)];
+const kelasDipilih=()=>($('gks_w').classList.contains('hide')?$('gk').value.trim():$('gks').value);
+const opsi=(list,pilih)=>list.map(x=>'<option value="'+esc(x)+'"'+(x===pilih?' selected':'')+'>'+esc(x)+'</option>').join('')+'<option value="__lain">Lainnya (ketik sendiri)\u2026</option>';
+function toggleOther(){$('gguo').classList.toggle('hide',$('ggu').value!=='__lain');$('gmpo').classList.toggle('hide',$('gmp').value!=='__lain')}
+function valGuru(){return $('ggu').value==='__lain'?$('gguo').value.trim():$('ggu').value}
+function valMapel(){return $('gmp').value==='__lain'?$('gmpo').value.trim():$('gmp').value}
+function fillGuru(){
+ const k=kelasDipilih(),pf=prefGet();
+ let list=uniq(JADWAL.filter(j=>j.kelas===k).map(j=>j.guru));
+ if(!list.length)list=uniq(JADWAL.map(j=>j.guru));
+ list.sort((a,b)=>a.localeCompare(b,'id'));
+ $('ggu').innerHTML=opsi(list,pf.guru&&list.includes(pf.guru)?pf.guru:list[0]);
+ if(!list.length)$('ggu').value='__lain';
+ fillMapel();
+}
+function fillMapel(){
+ const k=kelasDipilih(),gr=$('ggu').value,pf=prefGet();
+ let list=uniq(JADWAL.filter(j=>j.guru===gr&&j.kelas===k).map(j=>j.mapel));
+ if(!list.length)list=uniq(JADWAL.filter(j=>j.guru===gr).map(j=>j.mapel));
+ if(!list.length)list=uniq(JADWAL.map(j=>j.mapel));
+ list.sort((a,b)=>a.localeCompare(b,'id'));
+ $('gmp').innerHTML=opsi(list,pf.mapel&&list.includes(pf.mapel)?pf.mapel:list[0]);
+ if(!list.length)$('gmp').value='__lain';
+ toggleOther();
+}
+async function loadJadwal(){
+ try{const j=await api('jadwal_info');JADWAL=j.jadwal||[];$('gguhint').textContent=JADWAL.length?'Guru dan mata pelajaran dibaca dari sheet Jadwal sesuai kelas yang dipilih.':'Sheet Jadwal kosong atau tidak terbaca; pilih "Lainnya" untuk mengetik.'}
+ catch(e){JADWAL=[];$('gguhint').textContent='Daftar guru belum bisa dibaca (tempel ulang GameAPI.gs terbaru). Pilih "Lainnya" untuk mengetik.'}
+ fillGuru();
+}
+$('gks').addEventListener('change',fillGuru);
+$('ggu').addEventListener('change',fillMapel);
+$('gmp').addEventListener('change',toggleOther);
 async function loadSheets(){
  try{
   const j=await api('sheet_info');
@@ -933,7 +968,7 @@ $('gmake').onclick=()=>{
  const roster=ROS[$('gks').value];
  gkelas=roster?$('gks').value:$('gk').value.trim();
  if(!gkelas){$('gerr').textContent='Pilih atau isi kelas dulu.';return}
- gdur=+$('gd').value;gtopik=$('gt').value.trim()||'Lempar Salju';gKol=$('gkol').value;gSheet=$('gsheet').value;gSem=$('gsem').value.trim();gGuru=$('ggu').value.trim();savePref();
+ gdur=+$('gd').value;gtopik=$('gt').value.trim()||'Lempar Salju';gKol=$('gkol').value;gSheet=$('gsheet').value;gSem=$('gsem').value.trim();gGuru=valGuru();gMapel=valMapel();savePref();
  const bq=badQ();
  if(bq>=0){$('gerr').textContent='Soal nomor '+(bq+1)+' belum lengkap (isi soal, 4 pilihan, dan tandai jawaban benar).';return}
  const soal=cleanQ().map(q=>[q.t,q.o,q.b]);
@@ -988,7 +1023,7 @@ async function sendAll(){
  $('gcsv').classList.remove('hide');$('gsend').classList.remove('hide');
  if(!urlFor('nilai_game')){$('gmsg').textContent='Nilai siap ('+rows.length+' siswa). URL Apps Script belum diisi, jadi unduh CSV dulu.';return}
  try{
-  const j=await api('nilai_game',{game:gtopik,kelas:gkelas,rows,sheet:gSheet,kolom:gKol,semester:gSem,guru:gGuru});
+  const j=await api('nilai_game',{game:gtopik,kelas:gkelas,rows,sheet:gSheet,kolom:gKol,semester:gSem,guru:gGuru,mapel:gMapel});
   $('gmsg').textContent=j.msg;
  }catch(e){$('gmsg').textContent='Gagal mengirim: '+e.message+'. Kamu bisa klik Kirim ke Apps Script lagi, atau unduh CSV.'}
 }
@@ -1252,7 +1287,7 @@ txt=function(s,x,y,c,sz){
 };
 
 /* ===== panel pengukur: ketuk tulisan versi di pojok kiri bawah 5 kali (atau buka alamat dengan ?debug) ===== */
-const VERSION='v11';
+const VERSION='v12';
 const DBG={on:false,fr:0,maxFt:0,lf:performance.now(),msgs:0,gapSum:0,gapN:0,gapMax:0,sent:0,conn:'?'};
 function frameStat(){const n=performance.now(),f=n-DBG.lf;DBG.fr++;if(f>DBG.maxFt)DBG.maxFt=f;DBG.lf=n}
 $('ver').textContent=VERSION;
