@@ -485,8 +485,8 @@ details[open] summary{margin-bottom:8px}
  <div class="card" id="g0"><label for="gpin">PIN guru</label><input id="gpin" type="password" autocomplete="off"><button class="btn" id="gok">Masuk</button><p class="err" id="gerr0"></p>
   <details id="gset"><summary>⚙ Pengaturan koneksi Apps Script</summary>
    <p class="m">Alamat ini tersimpan di perangkat guru ini saja. Siswa tidak memerlukannya.</p>
-   <label for="gurl">URL Apps Script (daftar siswa, soal AI, bank soal)</label><input id="gurl" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off">
-   <label for="gurl2">URL untuk mengirim nilai (kosongkan jika sama dengan di atas)</label><input id="gurl2" placeholder="kosong = sama dengan di atas" autocomplete="off">
+   <label for="gurl">URL Apps Script milik Anda (siswa, guru, soal, bank soal, nilai)</label><input id="gurl" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off">
+
    <div class="row2" style="margin-top:12px"><button class="btn alt" id="gtest" type="button">Tes koneksi</button><button class="btn" id="gurlsave" type="button">Simpan</button><button class="btn alt" id="gurlreset" type="button">Bawaan</button></div>
    <p class="m" id="gsetmsg"></p>
   </details></div>
@@ -755,14 +755,14 @@ function finishMP(){
 }
 
 /* ---------- GURU ---------- */
-const URLKEY1='lempar.url1',URLKEY2='lempar.url2';
+const URLKEY1='lempar.url1';
 const lsGet=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
 const lsSet=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}};
 const goodUrl=u=>/^https:\/\/script\.google\.com\/.+\/exec$/.test(u);
 const url1=()=>lsGet(URLKEY1)||APPS_URL;
-const urlFor=aksi=>(aksi==='nilai_game'&&lsGet(URLKEY2))||url1();
+
 async function api(aksi,data,urlOverride,usePin){
- const u=urlOverride||urlFor(aksi);
+ const u=urlOverride||url1();
  if(!u)throw new Error('URL Apps Script belum diisi. Buka "Pengaturan koneksi" dan isi alamatnya.');
  const body=Object.assign({aksi},usePin===false?{}:{pin:PIN},data||{});
  let r;
@@ -774,13 +774,16 @@ async function api(aksi,data,urlOverride,usePin){
  return j;
 }
 $('gb').onclick=()=>{$('landing').classList.add('hide');$('guru').classList.remove('hide')};
+let LASTURL='';
 $('gok').onclick=async()=>{
  PIN=$('gpin').value.trim();$('gerr0').textContent='';
+ if(!simpanUrl())return;
+ if(LASTURL&&LASTURL!==url1()){QS=[];CURID=null;CURJ='';JADWAL=[];$('gjudul').value=''}   // ganti script: buang data script lama
  if(!url1()){$('gerr0').textContent='URL Apps Script belum diisi. Buka "Pengaturan koneksi" di bawah dan isi alamatnya.';$('gset').open=true;return}
  $('gok').disabled=true;
  try{
   const j=await api('kelas_daftar');
-  ROS=j.kelas||{};
+  ROS=j.kelas||{};LASTURL=url1();
   const ks=Object.keys(ROS).sort();
   if(!ks.length)throw new Error('Daftar siswa kosong. Cek pengaturan sheet di Apps Script.');
   $('gks').innerHTML=ks.map(k=>'<option value="'+esc(k)+'">'+esc(k)+' ('+ROS[k].length+' siswa)</option>').join('');
@@ -790,26 +793,22 @@ $('gok').onclick=async()=>{
  $('gok').disabled=false;
 };
 /* ===== pengaturan koneksi (alamat Apps Script) dan pilihan sheet nilai ===== */
-function showUrls(){$('gurl').value=lsGet(URLKEY1)||APPS_URL;$('gurl2').value=lsGet(URLKEY2)}
+function showUrls(){$('gurl').value=url1()}
+try{localStorage.removeItem('lempar.url2')}catch(e){}   // alamat nilai terpisah sudah tidak dipakai
 showUrls();
-$('gurlsave').onclick=()=>{
- const a=$('gurl').value.trim(),b=$('gurl2').value.trim(),m=$('gsetmsg');
- if(a&&!goodUrl(a)){m.textContent='Alamat utama harus berawalan https://script.google.com/ dan berakhiran /exec.';return}
- if(b&&!goodUrl(b)){m.textContent='Alamat pengiriman nilai harus berawalan https://script.google.com/ dan berakhiran /exec.';return}
- lsSet(URLKEY1,a&&a!==APPS_URL?a:'');lsSet(URLKEY2,b&&b!==(a||APPS_URL)?b:'');
- m.textContent='Tersimpan di perangkat ini. Masukkan PIN lalu klik Masuk.';
-};
-$('gurlreset').onclick=()=>{lsSet(URLKEY1,'');lsSet(URLKEY2,'');showUrls();$('gsetmsg').textContent='Kembali ke alamat bawaan.'};
+function simpanUrl(){
+ const a=$('gurl').value.trim();
+ if(a&&!goodUrl(a)){$('gsetmsg').textContent='Alamat harus berawalan https://script.google.com/ dan berakhiran /exec.';$('gset').open=true;return false}
+ lsSet(URLKEY1,a&&a!==APPS_URL?a:'');showUrls();return true;
+}
+$('gurlsave').onclick=()=>{if(simpanUrl())$('gsetmsg').textContent='Tersimpan di perangkat ini. Masukkan PIN lalu klik Masuk.'};
+$('gurlreset').onclick=()=>{lsSet(URLKEY1,'');showUrls();$('gsetmsg').textContent='Kembali ke alamat bawaan.'};
 $('gtest').onclick=async()=>{
- const m=$('gsetmsg'),a=$('gurl').value.trim(),b=$('gurl2').value.trim();
- if(!goodUrl(a)){m.textContent='Isi dulu alamat utama (berakhiran /exec).';return}
+ const m=$('gsetmsg'),a=$('gurl').value.trim();
+ if(!goodUrl(a)){m.textContent='Isi dulu alamat (berakhiran /exec).';return}
  $('gtest').disabled=true;m.textContent='Menguji\u2026';
  const out=[];let okA=false;
- try{const j=await api('ping',{},a,false);okA=true;out.push('Alamat utama: terhubung ('+(j.versi||'versi lama')+')')}catch(e){out.push('Alamat utama: GAGAL \u2014 '+e.message)}
- if(b){
-  if(!goodUrl(b))out.push('Alamat pengiriman nilai: format tidak sesuai');
-  else try{const j=await api('ping',{},b,false);out.push('Alamat pengiriman nilai: terhubung ('+(j.versi||'versi lama')+')')}catch(e){out.push('Alamat pengiriman nilai: GAGAL \u2014 '+e.message)}
- }
+ try{const j=await api('ping',{},a,false);okA=true;out.push('Terhubung ('+(j.versi||'versi lama')+')')}catch(e){out.push('GAGAL: '+e.message)}
  const pin=$('gpin').value.trim();
  if(pin&&okA){PIN=pin;try{const j=await api('kelas_daftar',{},a),ks=Object.keys(j.kelas||{});out.push('Daftar siswa: '+ks.length+' kelas, '+ks.reduce((n,k)=>n+j.kelas[k].length,0)+' siswa')}catch(e){out.push('Daftar siswa: '+e.message)}}
  else if(!pin)out.push('(Isi PIN guru di atas untuk sekalian menguji daftar siswa.)');
@@ -1021,7 +1020,7 @@ async function sendAll(){
  });
  rows.sort((a,b)=>b.skor-a.skor);
  $('gcsv').classList.remove('hide');$('gsend').classList.remove('hide');
- if(!urlFor('nilai_game')){$('gmsg').textContent='Nilai siap ('+rows.length+' siswa). URL Apps Script belum diisi, jadi unduh CSV dulu.';return}
+ if(!url1()){$('gmsg').textContent='Nilai siap ('+rows.length+' siswa). URL Apps Script belum diisi, jadi unduh CSV dulu.';return}
  try{
   const j=await api('nilai_game',{game:gtopik,kelas:gkelas,rows,sheet:gSheet,kolom:gKol,semester:gSem,guru:gGuru,mapel:gMapel});
   $('gmsg').textContent=j.msg;
@@ -1287,7 +1286,7 @@ txt=function(s,x,y,c,sz){
 };
 
 /* ===== panel pengukur: ketuk tulisan versi di pojok kiri bawah 5 kali (atau buka alamat dengan ?debug) ===== */
-const VERSION='v12';
+const VERSION='v13';
 const DBG={on:false,fr:0,maxFt:0,lf:performance.now(),msgs:0,gapSum:0,gapN:0,gapMax:0,sent:0,conn:'?'};
 function frameStat(){const n=performance.now(),f=n-DBG.lf;DBG.fr++;if(f>DBG.maxFt)DBG.maxFt=f;DBG.lf=n}
 $('ver').textContent=VERSION;
