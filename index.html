@@ -738,7 +738,7 @@ function answer(i,btn){
  if(!run||lock>0)return;
  const q=BANK[deck[qi]];
  if(i===q[2]){
-  me.bn++;btn.classList.add('ok');me.snow+=3;me.score+=10;lock=.35;
+  me.bn++;btn.classList.add('ok');me.snow+=3;me.score+=2;lock=.35;
   pop(me.x,me.y-24,'+3 salju','#5fd68a');$('msg').textContent='Benar! Dapat 3 salju.';
   qi++;setTimeout(()=>run&&ask(),350);
  }else{
